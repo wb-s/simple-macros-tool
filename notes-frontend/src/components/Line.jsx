@@ -4,14 +4,10 @@ const Line = forwardRef(function Line(
   {
     line,
     index,
-    isSelected,
     validationErrors = [],
     onToggleCollapse,
     onInput,
     onKeyDown,
-    onMouseDown,
-    onMouseEnter,
-    onContextMenu,
   },
   ref
 ) {
@@ -54,12 +50,7 @@ const Line = forwardRef(function Line(
   }, [line.text]);
 
   return (
-    <div
-      className={`line-row${isSelected ? ' line-row--selected' : ''}${isInvalid ? ' line-row--invalid' : ''}`}
-      onMouseDown={onMouseDown}
-      onMouseEnter={onMouseEnter}
-      onContextMenu={onContextMenu}
-    >
+    <div className={`line-row${isInvalid ? ' line-row--invalid' : ''}`}>
       <button
         className="line-toggle"
         tabIndex={-1}

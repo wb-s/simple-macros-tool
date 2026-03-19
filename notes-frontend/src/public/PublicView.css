@@ -1,4 +1,12 @@
 /* ── Shell ───────────────────────────────────────────────────────────────── */
+/* index.css locks overflow:hidden on html/body for the main app layout.
+   Override it here so the public page scrolls normally. */
+html:has(.pv-shell),
+body:has(.pv-shell) {
+  overflow: auto;
+  height: auto;
+}
+
 .pv-shell {
   max-width: 720px;
   margin: 0 auto;

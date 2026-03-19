@@ -128,10 +128,6 @@
   background: #fafafa;
 }
 
-.line-row--selected {
-  background: rgba(59, 130, 246, 0.07) !important;
-}
-
 /* ── Collapse toggle button ──────────────────────────────────────────────── */
 .line-toggle {
   flex-shrink: 0;
