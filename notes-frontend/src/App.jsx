@@ -1,0 +1,373 @@
+import { useState, useEffect, useCallback, useRef } from 'react'; // useEffect used by AppShell below
+import LeftPanel from './components/LeftPanel.jsx';
+import Editor from './components/Editor.jsx';
+import ChatPanel from './components/ChatPanel.jsx';
+import { api, authBillingApi, setAuthToken } from './api.js';
+import { useAuth } from './auth/AuthContext.jsx';
+import AuthPage from './auth/AuthPage.jsx';
+import './App.css';
+
+const makeLine = (text = '') => ({
+  id: crypto.randomUUID(),
+  text,
+  collapsed: false,
+});
+
+export default function App() {
+  const { user, session, signOut } = useAuth();
+
+  const [workspaces, setWorkspaces] = useState([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState(null);
+  const [activeFileId, setActiveFileId] = useState(null);
+  const [panelTitle, setPanelTitle] = useState('Workspaces');
+  const panelTitleTimerRef = useRef(null);
+  // { [noteId]: { lines: Line[], clientRev: number } }
+  const [noteData, setNoteData] = useState({});
+  const [validationSpec, setValidationSpec] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Always-fresh refs so debounced callbacks avoid stale closures
+  const workspacesRef = useRef(workspaces);
+  workspacesRef.current = workspaces;
+  const noteDataRef = useRef(noteData);
+  noteDataRef.current = noteData;
+  const saveTimerRef = useRef(null);
+
+  // ── Auth token sync ───────────────────────────────────────────────────────
+  // Set synchronously during render (not in useEffect) so the token is always
+  // available before any child component effects fire their API calls.
+  setAuthToken(session?.access_token ?? null);
+
+  // ── Waiting for auth to initialize ───────────────────────────────────────
+  // user === undefined means Supabase hasn't resolved the initial session yet
+  if (user === undefined) {
+    return <div className="app app--loading">Loading…</div>;
+  }
+
+  // ── Not logged in → show auth page ───────────────────────────────────────
+  if (user === null) {
+    return <AuthPage />;
+  }
+
+  return <AppShell
+    user={user}
+    signOut={signOut}
+    workspaces={workspaces}
+    setWorkspaces={setWorkspaces}
+    activeWorkspaceId={activeWorkspaceId}
+    setActiveWorkspaceId={setActiveWorkspaceId}
+    activeFileId={activeFileId}
+    setActiveFileId={setActiveFileId}
+    panelTitle={panelTitle}
+    setPanelTitle={setPanelTitle}
+    panelTitleTimerRef={panelTitleTimerRef}
+    noteData={noteData}
+    setNoteData={setNoteData}
+    validationSpec={validationSpec}
+    setValidationSpec={setValidationSpec}
+    loading={loading}
+    setLoading={setLoading}
+    workspacesRef={workspacesRef}
+    noteDataRef={noteDataRef}
+    saveTimerRef={saveTimerRef}
+  />;
+}
+
+// Separated so hooks don't violate rules-of-hooks with early returns above
+function AppShell({
+  user, signOut,
+  workspaces, setWorkspaces,
+  activeWorkspaceId, setActiveWorkspaceId,
+  activeFileId, setActiveFileId,
+  panelTitle, setPanelTitle, panelTitleTimerRef,
+  noteData, setNoteData,
+  validationSpec, setValidationSpec,
+  loading, setLoading,
+  workspacesRef, noteDataRef, saveTimerRef,
+}) {
+  // ── Initial load ─────────────────────────────────────────────────────────
+  useEffect(() => {
+    async function loadAll() {
+      try {
+        const [wsList, settings, spec] = await Promise.all([
+          api.getWorkspaces(),
+          api.getSettings(),
+          api.getValidationSpec(),
+        ]);
+        setValidationSpec(spec);
+        const notesLists = await Promise.all(wsList.map((ws) => api.getNotes(ws.id)));
+        setPanelTitle(settings.panel_title);
+        setWorkspaces(
+          wsList.map((ws, i) => ({
+            id: ws.id,
+            name: ws.name,
+            expanded: true,
+            files: notesLists[i].map((n) => ({
+              id: n.id,
+              name: n.name,
+              isPublic: n.is_public,
+              shareToken: n.share_token,
+            })),
+          }))
+        );
+      } catch (err) {
+        console.error('Failed to load workspaces:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadAll();
+
+    // Fire-and-forget entitlements fetch for future feature gating
+    authBillingApi.getEntitlements('notes_app').catch(() => {
+      // Entitlements service may not be configured yet — non-blocking
+    });
+  }, []);
+
+  // ── Derive active file for Editor ────────────────────────────────────────
+  const activeNote = workspaces
+    .flatMap((ws) => ws.files ?? [])
+    .find((f) => f.id === activeFileId);
+
+  const activeWorkspace = workspaces.find((ws) =>
+    ws.files?.some((f) => f.id === activeFileId)
+  );
+
+  const activeFile =
+    activeNote && noteData[activeFileId]
+      ? {
+          ...activeNote,
+          workspaceId: activeWorkspace?.id,
+          lines: noteData[activeFileId].lines,
+        }
+      : null;
+
+  // ── Panel title ──────────────────────────────────────────────────────────
+  const renamePanelTitle = useCallback((title) => {
+    setPanelTitle(title);
+    if (panelTitleTimerRef.current) clearTimeout(panelTitleTimerRef.current);
+    panelTitleTimerRef.current = setTimeout(() => {
+      api.updateSettings(title).catch((err) =>
+        console.error('Failed to save panel title:', err)
+      );
+    }, 800);
+  }, []);
+
+  // ── Workspace actions ────────────────────────────────────────────────────
+  const createWorkspace = useCallback(async () => {
+    try {
+      const ws = await api.createWorkspace('New Workspace');
+      setWorkspaces((prev) => [
+        ...prev,
+        { id: ws.id, name: ws.name, expanded: true, files: [] },
+      ]);
+      setActiveWorkspaceId(ws.id);
+    } catch (err) {
+      console.error('Failed to create workspace:', err);
+    }
+  }, []);
+
+  const renameWorkspace = useCallback(async (id, name) => {
+    try {
+      await api.renameWorkspace(id, name);
+      setWorkspaces((prev) =>
+        prev.map((ws) => (ws.id === id ? { ...ws, name } : ws))
+      );
+    } catch (err) {
+      console.error('Failed to rename workspace:', err);
+    }
+  }, []);
+
+  const deleteWorkspace = useCallback(
+    async (id) => {
+      try {
+        await api.deleteWorkspace(id);
+        setWorkspaces((prev) => prev.filter((ws) => ws.id !== id));
+        if (activeWorkspaceId === id) {
+          setActiveWorkspaceId(null);
+          setActiveFileId(null);
+        }
+      } catch (err) {
+        console.error('Failed to delete workspace:', err);
+      }
+    },
+    [activeWorkspaceId]
+  );
+
+  const toggleWorkspaceExpanded = useCallback((id) => {
+    setWorkspaces((prev) =>
+      prev.map((ws) => (ws.id === id ? { ...ws, expanded: !ws.expanded } : ws))
+    );
+  }, []);
+
+  // ── Note (file) actions ──────────────────────────────────────────────────
+  const createFile = useCallback(async (workspaceId) => {
+    try {
+      const note = await api.createNote(workspaceId, 'Untitled');
+      const file = { id: note.id, name: note.name, isPublic: note.is_public, shareToken: note.share_token };
+      setWorkspaces((prev) =>
+        prev.map((ws) =>
+          ws.id === workspaceId
+            ? { ...ws, expanded: true, files: [...ws.files, file] }
+            : ws
+        )
+      );
+      setNoteData((prev) => ({
+        ...prev,
+        [note.id]: { lines: [makeLine()], clientRev: note.client_rev },
+      }));
+      setActiveWorkspaceId(workspaceId);
+      setActiveFileId(note.id);
+    } catch (err) {
+      console.error('Failed to create file:', err);
+    }
+  }, []);
+
+  const renameFile = useCallback(async (fileId, name) => {
+    const ws = workspacesRef.current.find((w) =>
+      w.files?.some((f) => f.id === fileId)
+    );
+    if (!ws) return;
+    try {
+      await api.renameNote(ws.id, fileId, name);
+      setWorkspaces((prev) =>
+        prev.map((w) => ({
+          ...w,
+          files: w.files.map((f) => (f.id === fileId ? { ...f, name } : f)),
+        }))
+      );
+    } catch (err) {
+      console.error('Failed to rename file:', err);
+    }
+  }, []);
+
+  const deleteFile = useCallback(
+    async (fileId) => {
+      const ws = workspacesRef.current.find((w) =>
+        w.files?.some((f) => f.id === fileId)
+      );
+      if (!ws) return;
+      try {
+        await api.deleteNote(ws.id, fileId);
+        setWorkspaces((prev) =>
+          prev.map((w) => ({
+            ...w,
+            files: w.files.filter((f) => f.id !== fileId),
+          }))
+        );
+        setNoteData((prev) => {
+          const next = { ...prev };
+          delete next[fileId];
+          return next;
+        });
+        if (activeFileId === fileId) setActiveFileId(null);
+      } catch (err) {
+        console.error('Failed to delete file:', err);
+      }
+    },
+    [activeFileId]
+  );
+
+  const selectFile = useCallback(async (fileId, workspaceId) => {
+    setActiveFileId(fileId);
+    setActiveWorkspaceId(workspaceId);
+
+    if (!noteDataRef.current[fileId]) {
+      try {
+        const entries = await api.getEntries(workspaceId, fileId);
+        const lines =
+          entries.length > 0
+            ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
+            : [makeLine()];
+        setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
+      } catch (err) {
+        console.error('Failed to load entries:', err);
+        setNoteData((prev) => ({
+          ...prev,
+          [fileId]: { lines: [makeLine()], clientRev: 1 },
+        }));
+      }
+    }
+  }, []);
+
+  // ── Share state update ────────────────────────────────────────────────────
+  const handleShareChange = useCallback((fileId, isPublic, shareToken) => {
+    setWorkspaces((prev) =>
+      prev.map((ws) => ({
+        ...ws,
+        files: ws.files.map((f) =>
+          f.id === fileId ? { ...f, isPublic, shareToken } : f
+        ),
+      }))
+    );
+  }, []);
+
+  // ── Autosave (debounced 800 ms) ──────────────────────────────────────────
+  const saveFile = useCallback((fileId, lines) => {
+    setNoteData((prev) => ({
+      ...prev,
+      [fileId]: { ...(prev[fileId] ?? { clientRev: 1 }), lines },
+    }));
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      const ws = workspacesRef.current.find((w) =>
+        w.files?.some((f) => f.id === fileId)
+      );
+      if (!ws) return;
+      const clientRev = noteDataRef.current[fileId]?.clientRev ?? 1;
+      try {
+        const result = await api.syncEntries(
+          ws.id,
+          fileId,
+          clientRev,
+          lines.map((l) => ({ id: l.id, text: l.text, collapsed: l.collapsed }))
+        );
+        setNoteData((prev) => ({
+          ...prev,
+          [fileId]: { ...prev[fileId], clientRev: result.client_rev },
+        }));
+      } catch (err) {
+        console.error('Sync failed:', err);
+      }
+    }, 800);
+  }, []);
+
+  // ── Render ───────────────────────────────────────────────────────────────
+  if (loading) {
+    return <div className="app app--loading">Loading…</div>;
+  }
+
+  return (
+    <div className="app">
+      <LeftPanel
+        panelTitle={panelTitle}
+        onRenamePanelTitle={renamePanelTitle}
+        workspaces={workspaces}
+        activeFileId={activeFileId}
+        activeWorkspaceId={activeWorkspaceId}
+        onCreateWorkspace={createWorkspace}
+        onCreateFile={createFile}
+        onSelectFile={selectFile}
+        onRenameWorkspace={renameWorkspace}
+        onRenameFile={renameFile}
+        onDeleteWorkspace={deleteWorkspace}
+        onDeleteFile={deleteFile}
+        onToggleWorkspace={toggleWorkspaceExpanded}
+        userEmail={user.email}
+        onSignOut={signOut}
+      />
+      <div className="panel-divider" />
+      <Editor
+        key={activeFileId}
+        file={activeFile}
+        onSave={saveFile}
+        onShareChange={handleShareChange}
+        onRename={(name) => renameFile(activeFileId, name)}
+        validationSpec={validationSpec}
+      />
+      <div className="panel-divider" />
+      <ChatPanel />
+    </div>
+  );
+}

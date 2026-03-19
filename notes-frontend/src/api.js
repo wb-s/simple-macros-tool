@@ -1,0 +1,80 @@
+const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+const AUTH_BILLING_BASE = import.meta.env.VITE_AUTH_BILLING_URL ?? 'http://localhost:8001';
+
+let _authToken = null;
+
+export function setAuthToken(token) {
+  _authToken = token;
+}
+
+function authHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+  return headers;
+}
+
+async function req(method, path, body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: authHeaders(),
+    body: body != null ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`${method} ${path} → ${res.status}: ${text}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+export const api = {
+  // Workspaces
+  getWorkspaces: () => req('GET', '/workspaces'),
+  createWorkspace: (name) => req('POST', '/workspaces', { name }),
+  renameWorkspace: (id, name) => req('PATCH', `/workspaces/${id}`, { name }),
+  deleteWorkspace: (id) => req('DELETE', `/workspaces/${id}`),
+
+  // Notes
+  getNotes: (wsId) => req('GET', `/workspaces/${wsId}/notes`),
+  createNote: (wsId, name) => req('POST', `/workspaces/${wsId}/notes`, { name }),
+  renameNote: (wsId, id, name) => req('PATCH', `/workspaces/${wsId}/notes/${id}`, { name }),
+  deleteNote: (wsId, id) => req('DELETE', `/workspaces/${wsId}/notes/${id}`),
+
+  // Validation
+  getValidationSpec: () => req('GET', '/validation/spec'),
+  validateEntries: (entries) => req('POST', '/validation/validate', { entries }),
+
+  // Settings
+  getSettings: () => req('GET', '/settings'),
+  updateSettings: (panel_title) => req('PATCH', '/settings', { panel_title }),
+
+  // Sharing
+  setNoteSharing: (wsId, noteId, isPublic) =>
+    req('PATCH', `/workspaces/${wsId}/notes/${noteId}/share`, { is_public: isPublic }),
+
+  // Entries
+  getEntries: (wsId, noteId) =>
+    req('GET', `/workspaces/${wsId}/notes/${noteId}/entries`),
+  syncEntries: (wsId, noteId, clientRev, entries) =>
+    req('POST', `/workspaces/${wsId}/notes/${noteId}/entries/sync`, {
+      client_rev: clientRev,
+      entries,
+    }),
+};
+
+export function getPublicNote(shareToken) {
+  return fetch(`${BASE}/public/${shareToken}`).then((res) => {
+    if (!res.ok) throw new Error(`public → ${res.status}`);
+    return res.json();
+  });
+}
+
+export const authBillingApi = {
+  getEntitlements: (appKey) =>
+    fetch(`${AUTH_BILLING_BASE}/entitlements/${appKey}`, {
+      headers: authHeaders(),
+    }).then((res) => {
+      if (!res.ok) throw new Error(`entitlements → ${res.status}`);
+      return res.json();
+    }),
+};

@@ -1,0 +1,232 @@
+/* ── Panel shell ─────────────────────────────────────────────────────────── */
+.left-panel {
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #374151;
+  overflow: hidden;
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────── */
+.left-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 10px 10px 14px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.left-panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9ca3af;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+
+.left-panel-title:hover {
+  color: #6b7280;
+}
+
+.left-panel-title-input {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── Workspace list ──────────────────────────────────────────────────────── */
+.workspace-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+}
+
+.workspace-list::-webkit-scrollbar {
+  width: 4px;
+}
+.workspace-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.workspace-list::-webkit-scrollbar-thumb {
+  background: #e5e7eb;
+  border-radius: 2px;
+}
+
+/* ── Workspace row ───────────────────────────────────────────────────────── */
+.workspace-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 10px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.1s;
+  border-radius: 0;
+}
+
+.workspace-row:hover {
+  background: #f3f4f6;
+}
+
+.workspace-row--active {
+  background: #f3f4f6;
+}
+
+.workspace-arrow {
+  font-size: 13px;
+  width: 16px;
+  flex-shrink: 0;
+  color: #9ca3af;
+}
+
+.workspace-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  cursor: default;
+}
+
+/* ── File list ───────────────────────────────────────────────────────────── */
+.file-list {
+  padding: 2px 0 4px;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 28px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.1s;
+}
+
+.file-row:hover {
+  background: #f3f4f6;
+}
+
+.file-row--active {
+  background: #eff6ff;
+}
+
+.file-row--active .file-name {
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.file-icon {
+  font-size: 11px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.file-name {
+  flex: 1;
+  font-size: 13px;
+  color: #6b7280;
+  cursor: default;
+}
+
+/* ── Row actions ─────────────────────────────────────────────────────────── */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  transition: opacity 0.1s;
+}
+
+/* ── Shared icon button ──────────────────────────────────────────────────── */
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  color: #6b7280;
+  font-size: 16px;
+  line-height: 1;
+  transition: background 0.1s, color 0.1s;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.icon-btn--sm {
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
+}
+
+.icon-btn--danger:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* ── Empty hints ─────────────────────────────────────────────────────────── */
+.empty-hint {
+  padding: 16px 14px;
+  font-size: 12px;
+  color: #9ca3af;
+  line-height: 1.6;
+}
+
+.empty-hint--sm {
+  padding: 4px 6px 4px 28px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+/* ── Footer (user / sign-out) ────────────────────────────────────────────── */
+.left-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px 10px 14px;
+  border-top: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.footer-email {
+  font-size: 11px;
+  color: #9ca3af;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.footer-signout-btn {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  color: #6b7280;
+  background: none;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.1s, border-color 0.1s;
+}
+
+.footer-signout-btn:hover {
+  color: #111827;
+  border-color: #9ca3af;
+}

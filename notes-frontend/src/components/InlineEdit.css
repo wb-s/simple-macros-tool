@@ -1,0 +1,25 @@
+.inline-edit-input {
+  background: #ffffff;
+  border: 1px solid #3b82f6;
+  border-radius: 3px;
+  color: #111827;
+  padding: 1px 5px;
+  outline: none;
+  min-width: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  width: 100%;
+}
+
+.inline-edit-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inline-edit-placeholder {
+  color: #9ca3af;
+  font-style: italic;
+}

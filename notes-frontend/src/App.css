@@ -1,0 +1,13 @@
+.app {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background: #e5e7eb;
+}
+
+.panel-divider {
+  width: 1px;
+  background: #e5e7eb;
+  flex-shrink: 0;
+}

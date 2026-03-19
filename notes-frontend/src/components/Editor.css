@@ -1,0 +1,233 @@
+/* ── Editor shell ────────────────────────────────────────────────────────── */
+.editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.editor--empty {
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+/* ── Header bar ──────────────────────────────────────────────────────────── */
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.editor-filename {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-filename:hover {
+  color: #374151;
+}
+
+.editor-filename-input {
+  font-size: 15px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.editor-hint {
+  font-size: 12px;
+  color: #9ca3af;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ── Share button ────────────────────────────────────────────────────────── */
+.share-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 500;
+  color: #6b7280;
+  background: none;
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.1s, border-color 0.1s, background 0.1s;
+  white-space: nowrap;
+}
+
+.share-btn:hover {
+  color: #111827;
+  border-color: #9ca3af;
+}
+
+.share-btn--copy {
+  color: #2563eb;
+  border-color: #93c5fd;
+}
+
+.share-btn--copy:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.share-btn--active {
+  color: #2563eb;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.share-btn--active:hover {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+/* ── Scrollable body ─────────────────────────────────────────────────────── */
+.editor-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 0 60px;
+}
+
+.editor-body::-webkit-scrollbar {
+  width: 6px;
+}
+.editor-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.editor-body::-webkit-scrollbar-thumb {
+  background: #e5e7eb;
+  border-radius: 3px;
+}
+
+/* ── Line row ────────────────────────────────────────────────────────────── */
+.line-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 1px 20px 1px 0;
+  min-height: 32px;
+  user-select: none;
+  cursor: default;
+  transition: background 0.08s;
+}
+
+.line-row:hover {
+  background: #fafafa;
+}
+
+.line-row--selected {
+  background: rgba(59, 130, 246, 0.07) !important;
+}
+
+/* ── Collapse toggle button ──────────────────────────────────────────────── */
+.line-toggle {
+  flex-shrink: 0;
+  width: 38px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: #d1d5db;
+  border-radius: 4px;
+  transition: color 0.1s, background 0.1s;
+  cursor: pointer;
+}
+
+.line-row:hover .line-toggle {
+  color: #9ca3af;
+}
+
+.line-toggle:hover {
+  color: #6b7280 !important;
+  background: #f3f4f6;
+}
+
+/* ── Flex wrapper (owns the flex: 1 sizing, not the contenteditable) ─────── */
+.line-text-wrapper {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden; /* hard stop — no horizontal bleed */
+}
+
+/* ── Contenteditable text ────────────────────────────────────────────────── */
+.line-text {
+  /* width: 100% inside the wrapper guarantees wrapping —
+     flex-item min-width quirk on contenteditable is bypassed */
+  display: block;
+  width: 100%;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  user-select: text;
+  cursor: text;
+  outline: none;
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #1f2937;
+  background: transparent;
+  caret-color: #3b82f6;
+  min-height: 32px;
+}
+
+/* ── Collapsed state ─────────────────────────────────────────────────────── */
+.line-text--collapsed {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+
+/* ── Context menu ────────────────────────────────────────────────────────── */
+.context-menu {
+  position: fixed;
+  z-index: 9999;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  padding: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06);
+  min-width: 160px;
+}
+
+.context-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
+  font-size: 13px;
+  color: #374151;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.context-menu-item:hover {
+  background: #f3f4f6;
+}
+
+/* ── Validation ──────────────────────────────────────────────────────────── */
+.line-row--invalid .line-text--invalid {
+  color: #dc2626;
+  text-decoration: underline wavy #dc2626;
+  text-decoration-skip-ink: none;
+}
+
+.line-row--invalid .line-toggle {
+  color: #dc2626;
+  opacity: 0.7;
+}

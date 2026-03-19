@@ -1,0 +1,69 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import { supabase } from './supabaseClient.js';
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(undefined); // undefined = loading, null = not logged in
+  const [session, setSession] = useState(null);
+
+  useEffect(() => {
+    if (!supabase) {
+      // Dev bypass: set a fake user so the app loads without Supabase
+      if (import.meta.env.VITE_DEV_BYPASS_AUTH === 'true') {
+        setUser({ id: '00000000-0000-0000-0000-000000000001', email: 'dev@local' });
+      } else {
+        setUser(null);
+      }
+      return;
+    }
+
+    // Get initial session (restores from localStorage automatically)
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+    });
+
+    // Subscribe to auth state changes (login, logout, token refresh)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  function getToken() {
+    return session?.access_token ?? null;
+  }
+
+  async function signIn(email, password) {
+    if (!supabase) throw new Error('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file.');
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  }
+
+  async function signUp(email, password) {
+    if (!supabase) throw new Error('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file.');
+    const { error } = await supabase.auth.signUp({ email, password });
+    if (error) throw error;
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, session, getToken, signIn, signUp, signOut }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}
