@@ -155,21 +155,8 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     (e, index) => {
       const el = lineRefs.current[index];
 
-      // ── Shift+Enter: insert a newline within the current entry ──────────────
+      // ── Shift+Enter: create a fresh blank entry above, leave current intact ──
       if (e.key === 'Enter' && e.shiftKey) {
-        e.preventDefault();
-        const offset = getCursorOffset(el);
-        const text = lines[index].text;
-        const newText = text.slice(0, offset) + '\n' + text.slice(offset);
-        setLines((prev) =>
-          prev.map((l, i) => (i === index ? { ...l, text: newText } : l))
-        );
-        // Cursor lands on the new line, at position 0 of that line
-        pendingFocus.current = { index, offset: offset + 1 };
-      }
-
-      // ── Enter: create a fresh blank entry above, leave current intact ────────
-      else if (e.key === 'Enter') {
         e.preventDefault();
         setLines((prev) => {
           const next = [...prev];
@@ -177,6 +164,18 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
           return next;
         });
         pendingFocus.current = { index: index, offset: 0 };
+      }
+
+      // ── Enter: insert a newline within the current entry ─────────────────────
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        const offset = getCursorOffset(el);
+        const text = lines[index].text;
+        const newText = text.slice(0, offset) + '\n' + text.slice(offset);
+        setLines((prev) =>
+          prev.map((l, i) => (i === index ? { ...l, text: newText } : l))
+        );
+        pendingFocus.current = { index, offset: offset + 1 };
       }
 
       // ── Backspace at start of entry: merge up into previous entry ──────────
