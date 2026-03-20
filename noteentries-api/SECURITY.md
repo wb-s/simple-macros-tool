@@ -66,4 +66,4 @@ See open items in production readiness review:
 - [ ] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
 - [ ] Dependency vulnerability audit (`pip audit`)
 - [ ] Secrets sourced from secrets manager, not `.env` files
-- [ ] Request ID / correlation ID logging
+- [x] Request ID / correlation ID logging — `RequestLoggingMiddleware` in `app/core/request_logging.py` generates `X-Request-ID` per request, logs method/path/status/duration; slow requests (>2s) emit WARNING. JSON formatter in `app/core/logging_config.py` used in prod, plain text in dev.
