@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'; // useEffect u
 import LeftPanel from './components/LeftPanel.jsx';
 import Editor from './components/Editor.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
-import { api, authBillingApi, setAuthToken } from './api.js';
+import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AuthPage from './auth/AuthPage.jsx';
 import './App.css';
@@ -97,19 +97,36 @@ function AppShell({
         setValidationSpec(spec);
         const notesLists = await Promise.all(wsList.map((ws) => api.getNotes(ws.id)));
         setPanelTitle(settings.panel_title);
-        setWorkspaces(
-          wsList.map((ws, i) => ({
-            id: ws.id,
-            name: ws.name,
-            expanded: true,
-            files: notesLists[i].map((n) => ({
-              id: n.id,
-              name: n.name,
-              isPublic: n.is_public,
-              shareToken: n.share_token,
-            })),
-          }))
-        );
+        const builtWorkspaces = wsList.map((ws, i) => ({
+          id: ws.id,
+          name: ws.name,
+          expanded: true,
+          files: notesLists[i].map((n) => ({
+            id: n.id,
+            name: n.name,
+            isPublic: n.is_public,
+            shareToken: n.share_token,
+          })),
+        }));
+        setWorkspaces(builtWorkspaces);
+
+        // Restore last active note from localStorage
+        const saved = localStorage.getItem('lastActiveNote');
+        if (saved) {
+          const { fileId, workspaceId } = JSON.parse(saved);
+          const ws = builtWorkspaces.find((w) => w.id === workspaceId);
+          const file = ws?.files.find((f) => f.id === fileId);
+          if (ws && file) {
+            setActiveWorkspaceId(workspaceId);
+            setActiveFileId(fileId);
+            const entries = await api.getEntries(workspaceId, fileId);
+            const lines =
+              entries.length > 0
+                ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
+                : [makeLine()];
+            setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
+          }
+        }
       } catch (err) {
         console.error('Failed to load workspaces:', err);
       } finally {
@@ -118,10 +135,6 @@ function AppShell({
     }
     loadAll();
 
-    // Fire-and-forget entitlements fetch for future feature gating
-    authBillingApi.getEntitlements('notes_app').catch(() => {
-      // Entitlements service may not be configured yet — non-blocking
-    });
   }, []);
 
   // ── Derive active file for Editor ────────────────────────────────────────
@@ -260,7 +273,10 @@ function AppShell({
           delete next[fileId];
           return next;
         });
-        if (activeFileId === fileId) setActiveFileId(null);
+        if (activeFileId === fileId) {
+          setActiveFileId(null);
+          localStorage.removeItem('lastActiveNote');
+        }
       } catch (err) {
         console.error('Failed to delete file:', err);
       }
@@ -271,6 +287,7 @@ function AppShell({
   const selectFile = useCallback(async (fileId, workspaceId) => {
     setActiveFileId(fileId);
     setActiveWorkspaceId(workspaceId);
+    localStorage.setItem('lastActiveNote', JSON.stringify({ fileId, workspaceId }));
 
     if (!noteDataRef.current[fileId]) {
       try {

@@ -131,6 +131,28 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     }
   });
 
+  // ── Direct focus helper for arrow-key navigation ─────────────────────────
+  const focusEntry = useCallback((index, offset) => {
+    const targetEl = lineRefs.current[index];
+    if (!targetEl) return;
+    targetEl.focus();
+    const sel = window.getSelection();
+    const node = targetEl.firstChild;
+    try {
+      const range = document.createRange();
+      if (node) {
+        const len = node.textContent.length;
+        const pos = offset === Infinity ? len : Math.min(offset, len);
+        range.setStart(node, pos);
+      } else {
+        range.setStart(targetEl, 0);
+      }
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch { /* ignore */ }
+  }, []);
+
   // ── Keyboard handler ─────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
     (e, index) => {
@@ -177,32 +199,24 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
 
       // ── ArrowUp: jump to previous entry when on first visual line ──────────
       else if (e.key === 'ArrowUp' && index > 0) {
-        const sel = window.getSelection();
-        if (sel?.rangeCount) {
-          const caretRect = sel.getRangeAt(0).getBoundingClientRect();
-          const elRect = el.getBoundingClientRect();
-          if (caretRect.top <= elRect.top + 4) {
-            e.preventDefault();
-            pendingFocus.current = { index: index - 1, offset: Infinity };
-          }
+        const offset = getCursorOffset(el);
+        if (!lines[index].text.slice(0, offset).includes('\n')) {
+          e.preventDefault();
+          focusEntry(index - 1, Infinity);
         }
       }
 
       // ── ArrowDown: jump to next entry when on last visual line ─────────────
       else if (e.key === 'ArrowDown' && index < lines.length - 1) {
-        const sel = window.getSelection();
-        if (sel?.rangeCount) {
-          const caretRect = sel.getRangeAt(0).getBoundingClientRect();
-          const elRect = el.getBoundingClientRect();
-          if (caretRect.bottom >= elRect.bottom - 4) {
-            e.preventDefault();
-            pendingFocus.current = { index: index + 1, offset: 0 };
-          }
+        const offset = getCursorOffset(el);
+        if (!lines[index].text.slice(offset).includes('\n')) {
+          e.preventDefault();
+          focusEntry(index + 1, 0);
         }
       }
 
     },
-    [lines]
+    [lines, focusEntry]
   );
 
   const handleInput = useCallback((index, text) => {

@@ -2,12 +2,12 @@ from __future__ import annotations
 from datetime import date as _date, datetime
 from typing import Any
 from uuid import UUID
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class EntryIn(BaseModel):
     id: UUID
-    text: str          # full multi-line workout or meal day block
+    text: str = Field(max_length=10000)  # full multi-line workout or meal day block
     collapsed: bool = False
 
 

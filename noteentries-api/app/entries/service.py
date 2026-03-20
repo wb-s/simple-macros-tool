@@ -2,6 +2,13 @@ import uuid
 import logging
 from fastapi import HTTPException
 from app.db.pool import get_conn
+
+
+def _parse_uuid(value: str, label: str = "id") -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=400, detail=f"Invalid {label}")
 from app.entries.schemas import (
     SyncRequest, SyncResponse, EntryOut, EntryIn, ParsedFieldsOut,
     ExerciseEntryOut, SetDataOut, MealTimeEntryOut, FoodItemOut,
@@ -92,8 +99,8 @@ async def list_entries(
     user_id: str, workspace_id: str, note_id: str
 ) -> list[EntryOut]:
     uid = uuid.UUID(user_id)
-    wid = uuid.UUID(workspace_id)
-    nid = uuid.UUID(note_id)
+    wid = _parse_uuid(workspace_id, "workspace_id")
+    nid = _parse_uuid(note_id, "note_id")
     async with get_conn() as conn:
         await _verify_workspace(conn, wid, uid)
         await _verify_note(conn, nid, wid, uid)
@@ -117,9 +124,12 @@ async def list_entries(
 async def sync_entries(
     user_id: str, workspace_id: str, note_id: str, body: SyncRequest
 ) -> SyncResponse:
+    if len(body.entries) > 500:
+        raise HTTPException(status_code=400, detail="Entry limit reached (500)")
+
     uid = uuid.UUID(user_id)
-    wid = uuid.UUID(workspace_id)
-    nid = uuid.UUID(note_id)
+    wid = _parse_uuid(workspace_id, "workspace_id")
+    nid = _parse_uuid(note_id, "note_id")
 
     async with get_conn() as conn:
         await _verify_workspace(conn, wid, uid)
@@ -219,9 +229,9 @@ async def delete_entry(
     user_id: str, workspace_id: str, note_id: str, entry_id: str
 ) -> None:
     uid = uuid.UUID(user_id)
-    wid = uuid.UUID(workspace_id)
-    nid = uuid.UUID(note_id)
-    eid = uuid.UUID(entry_id)
+    wid = _parse_uuid(workspace_id, "workspace_id")
+    nid = _parse_uuid(note_id, "note_id")
+    eid = _parse_uuid(entry_id, "entry_id")
     async with get_conn() as conn:
         await _verify_workspace(conn, wid, uid)
         await _verify_note(conn, nid, wid, uid)

@@ -1,6 +1,7 @@
 import time
 import jwt
 from jwt import PyJWK
+from fastapi import HTTPException
 import requests
 
 from app.core.config import settings
@@ -32,7 +33,9 @@ def verify_jwt(token: str) -> dict:
     unverified_header = jwt.get_unverified_header(token)
     kid = unverified_header["kid"]
 
-    key = next(k for k in jwks["keys"] if k["kid"] == kid)
+    key = next((k for k in jwks["keys"] if k["kid"] == kid), None)
+    if key is None:
+        raise HTTPException(status_code=401, detail="Unknown JWT key ID")
 
     public_key = PyJWK(key).key
 
