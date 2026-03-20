@@ -8,6 +8,7 @@ from slowapi.errors import RateLimitExceeded
 from app.core.config import settings
 from app.core.cors import setup_cors
 from app.core.rate_limit import limiter
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.pool import init_db, close_db
 from app.cache.redis import init_redis, close_redis
 from app.jobs.queue import init_arq, close_arq
@@ -68,6 +69,9 @@ def create_app() -> FastAPI:
 
     # CORS (only when origins configured)
     setup_cors(app)
+
+    # Security headers
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # Routers
     app.include_router(health_router)

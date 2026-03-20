@@ -2,6 +2,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 from starlette.requests import Request
 import jwt as _jwt
+from app.core.config import settings
 
 
 def _get_user_key(request: Request) -> str:
@@ -18,4 +19,8 @@ def _get_user_key(request: Request) -> str:
     return get_remote_address(request)
 
 
-limiter = Limiter(key_func=_get_user_key, default_limits=["100/minute"])
+limiter = Limiter(
+    key_func=_get_user_key,
+    default_limits=["100/minute"],
+    storage_uri=settings.REDIS_URL,
+)

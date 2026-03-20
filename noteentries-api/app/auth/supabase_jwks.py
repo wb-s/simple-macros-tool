@@ -10,11 +10,11 @@ _JWKS_CACHE = None
 _JWKS_CACHE_EXP = 0
 
 
-def _get_jwks():
+def _get_jwks(force: bool = False):
     global _JWKS_CACHE, _JWKS_CACHE_EXP
 
     now = time.time()
-    if _JWKS_CACHE and now < _JWKS_CACHE_EXP:
+    if not force and _JWKS_CACHE and now < _JWKS_CACHE_EXP:
         return _JWKS_CACHE
 
     url = f"{settings.SUPABASE_URL}/auth/v1/.well-known/jwks.json"
@@ -34,6 +34,10 @@ def verify_jwt(token: str) -> dict:
     kid = unverified_header["kid"]
 
     key = next((k for k in jwks["keys"] if k["kid"] == kid), None)
+    if key is None:
+        # kid not in cache — Supabase may have rotated keys; force refresh once
+        jwks = _get_jwks(force=True)
+        key = next((k for k in jwks["keys"] if k["kid"] == kid), None)
     if key is None:
         raise HTTPException(status_code=401, detail="Unknown JWT key ID")
 
