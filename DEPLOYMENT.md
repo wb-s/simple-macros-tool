@@ -65,7 +65,9 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    ```
    uvicorn app.main:app --host 0.0.0.0 --port $PORT
    ```
+   > `$PORT` is injected automatically by Railway at runtime — do not define it yourself. Single worker is correct; scale via Railway replicas, not `--workers`.
 4. Railway will auto-detect Python via nixpacks and install from `requirements.txt`
+5. Note the assigned service URL — you will need it for the frontend's `VITE_API_URL`
 
 ### 2.4 Deploy the arq worker
 
