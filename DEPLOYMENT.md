@@ -86,9 +86,9 @@ The worker runs from the same codebase as the API but with a different entry poi
 3. Railway will detect it as a Vite/Node project and run `npm run build` automatically
 4. Set **Start Command**:
    ```
-   npx serve -s dist -l $PORT
+   npm start
    ```
-   > `serve` is a lightweight static file server. First time: run `npm install serve --save` locally and commit — Railway will install it as part of `npm install`.
+   > `serve` is already in `package.json` dependencies and `package-lock.json` — Railway installs it automatically via `npm install` during the build step. The `start` script in `package.json` runs `serve -s dist -l $PORT`.
 5. After deployment, note the generated URL (e.g. `https://notes-frontend-production-xxxx.railway.app`) — you will need it for env vars and Supabase redirect URLs
 
 ---
