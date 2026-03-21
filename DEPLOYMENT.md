@@ -1,0 +1,172 @@
+# Production Deployment Guide
+
+Stack: Railway (API + Worker + Redis + Frontend) + Supabase (Postgres + Auth) + Brevo (email)
+
+---
+
+## Phase 1 — Supabase
+
+### 1.1 Run API migrations
+
+The API has its own tables (workspaces, notes, entries, etc.) that need to be created in your Supabase Postgres database.
+
+1. Go to **Supabase dashboard → Settings → Database → Connection string**
+2. Copy the **Direct connection** URI (use this for migrations only — it bypasses the pooler)
+   ```
+   postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres
+   ```
+3. Run each migration in order:
+   ```bash
+   PGPASSWORD=<password> psql \
+     "postgresql://postgres@db.<project-ref>.supabase.co:5432/postgres?sslmode=require" \
+     -f noteentries-api/app/db/migrations/001_workspaces.sql
+   # repeat for 002, 003, 004, 005
+   ```
+   Or paste each file into **Supabase dashboard → SQL Editor** and run.
+
+### 1.2 Configure Auth — Site URL and Redirect URLs
+
+1. Go to **Supabase dashboard → Authentication → URL Configuration**
+2. Set **Site URL** to your production frontend URL (you'll get this after deploying the frontend in Phase 3, come back to fill it in):
+   ```
+   https://<your-frontend>.railway.app
+   ```
+3. Add the same URL to **Redirect URLs**:
+   ```
+   https://<your-frontend>.railway.app/**
+   ```
+
+### 1.3 Verify Brevo email integration
+
+1. Go to **Supabase dashboard → Authentication → SMTP Settings**
+2. If Brevo is already configured from your other project, the SMTP credentials are global — they should work here automatically
+3. Send a test email via **Authentication → Users → Invite user** to confirm signup emails are delivered
+4. Customise email templates under **Authentication → Email Templates** if needed
+
+---
+
+## Phase 2 — Railway project setup
+
+### 2.1 Create the project
+
+1. Go to [railway.app](https://railway.app) → **New Project**
+2. Name it (e.g. `macros-tool`)
+
+### 2.2 Add Redis
+
+1. Inside the project → **+ New → Database → Add Redis**
+2. Railway provisions Redis and auto-injects `REDIS_URL` into any service that references it — no manual copy needed (see Phase 3)
+
+### 2.3 Deploy the API backend
+
+1. **+ New → GitHub Repo** → select this repo
+2. Set **Root Directory** to `noteentries-api`
+3. Set **Start Command**:
+   ```
+   uvicorn app.main:app --host 0.0.0.0 --port $PORT
+   ```
+4. Railway will auto-detect Python via nixpacks and install from `requirements.txt`
+
+### 2.4 Deploy the arq worker
+
+The worker runs from the same codebase as the API but with a different entry point.
+
+1. **+ New → GitHub Repo** → select the same repo
+2. Set **Root Directory** to `noteentries-api`
+3. Set **Start Command**:
+   ```
+   python -m arq app.jobs.worker.WorkerSettings
+   ```
+4. The worker shares the same `requirements.txt` — nixpacks will install the same dependencies
+
+### 2.5 Deploy the frontend
+
+1. **+ New → GitHub Repo** → select this repo
+2. Set **Root Directory** to `notes-frontend`
+3. Railway will detect it as a Vite/Node project and run `npm run build` automatically
+4. Set **Start Command**:
+   ```
+   npx serve -s dist -l $PORT
+   ```
+   > `serve` is a lightweight static file server. First time: run `npm install serve --save` locally and commit — Railway will install it as part of `npm install`.
+5. After deployment, note the generated URL (e.g. `https://notes-frontend-production-xxxx.railway.app`) — you will need it for env vars and Supabase redirect URLs
+
+---
+
+## Phase 3 — Environment variables
+
+Set these in the Railway dashboard for each service: **service → Variables tab → + Add**.
+
+### API service (`noteentries-api`)
+
+| Variable | Value |
+|----------|-------|
+| `ENV` | `prod` |
+| `LOG_LEVEL` | `INFO` |
+| `DATABASE_URL` | Supabase **Session Mode** pooler URI (see note below) |
+| `REDIS_URL` | Reference Railway Redis: `${{Redis.REDIS_URL}}` |
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `ALLOWED_ORIGINS` | `["https://<your-frontend>.railway.app"]` |
+
+> **DATABASE_URL note:** Use the **Session Mode pooler** from Supabase (Settings → Database → Connection Pooling → Session mode, port 5432). This is safe with asyncpg's connection pool. Do **not** use Transaction Mode (port 6543) — it conflicts with asyncpg's prepared statements.
+
+### Worker service (arq)
+
+Same variables as the API — the worker uses the same config:
+
+| Variable | Value |
+|----------|-------|
+| `ENV` | `prod` |
+| `LOG_LEVEL` | `INFO` |
+| `DATABASE_URL` | Same Supabase Session Mode URI |
+| `REDIS_URL` | `${{Redis.REDIS_URL}}` |
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+
+> `ALLOWED_ORIGINS` and `DEV_DEFAULT_USER_ID` are not needed on the worker.
+
+### Frontend service (`notes-frontend`)
+
+These are build-time variables — Vite bakes them into the bundle at build time.
+
+| Variable | Value |
+|----------|-------|
+| `VITE_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | Your Supabase anon/public key |
+| `VITE_API_URL` | `https://<api-service>.railway.app` |
+| `VITE_FRONTEND_URL` | `https://<frontend-service>.railway.app` |
+
+> After setting these, trigger a redeploy of the frontend so Vite rebuilds with the production values baked in.
+
+---
+
+## Phase 4 — HSTS (infrastructure-level security header)
+
+Railway terminates TLS automatically for all services. To add HSTS:
+
+1. Go to your API service → **Settings → Custom Domains** (if using a custom domain, HSTS is enforced by Railway's proxy automatically on `*.railway.app` subdomains)
+2. If you add a **custom domain** later, enable **Force HTTPS** in the domain settings — Railway will inject the HSTS header at the proxy layer
+
+No code change required — this was intentionally left at the infrastructure layer (see `SECURITY.md`).
+
+---
+
+## Phase 5 — Post-deploy checklist
+
+- [ ] Open the frontend URL — confirm login/signup page loads
+- [ ] Sign up for a new account — confirm Brevo delivers the confirmation email
+- [ ] Log in — confirm workspaces and default notes appear (Workouts, Meals)
+- [ ] Create a workspace and note — confirm they persist after refresh
+- [ ] Check Railway logs for the API service — should see JSON request logs, no errors
+- [ ] Check Railway logs for the worker service — confirm parse jobs complete (`parse_status=ok`)
+- [ ] Confirm `GET /health` returns 200 on the API URL
+- [ ] Go back to Supabase and set **Site URL** + **Redirect URLs** if not done in Phase 1
+
+---
+
+## Reference — Supabase keys location
+
+| Value | Where to find it |
+|-------|-----------------|
+| `SUPABASE_URL` | Supabase dashboard → Settings → API → Project URL |
+| `VITE_SUPABASE_ANON_KEY` | Supabase dashboard → Settings → API → Project API keys → `anon` `public` |
+| `DATABASE_URL` | Supabase dashboard → Settings → Database → Connection Pooling → Session mode |

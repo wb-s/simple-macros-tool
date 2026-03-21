@@ -67,3 +67,4 @@ See open items in production readiness review:
 - [ ] Dependency vulnerability audit (`pip audit`)
 - [ ] Secrets sourced from secrets manager, not `.env` files
 - [x] Request ID / correlation ID logging — `RequestLoggingMiddleware` in `app/core/request_logging.py` generates `X-Request-ID` per request, logs method/path/status/duration; slow requests (>2s) emit WARNING. JSON formatter in `app/core/logging_config.py` used in prod, plain text in dev.
+- [ ] **Log viewer** — logs are emitted as structured JSON to stdout (viewable in Railway dashboard today). When ready, connect a dedicated log viewer. Betterstack Logtail has a free tier and a native Railway integration — zero code changes required, toggle in Railway dashboard.
