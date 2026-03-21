@@ -140,6 +140,17 @@ These are build-time variables — Vite bakes them into the bundle at build time
 
 > After setting these, trigger a redeploy of the frontend so Vite rebuilds with the production values baked in.
 
+### After all URLs are known — cross-service wiring
+
+Once all three services have generated Railway URLs, complete the following before testing:
+
+1. **API service** — confirm `ALLOWED_ORIGINS` is set to `["https://<your-frontend>.railway.app"]`, then redeploy
+2. **arq worker** — confirm `ALLOWED_ORIGINS` is set to the same frontend URL, then redeploy
+3. **Frontend** — `VITE_API_URL` and `VITE_FRONTEND_URL` are baked in at build time; redeploy the frontend after setting them so Vite rebuilds with the correct values
+4. **Supabase** → **Authentication → URL Configuration**:
+   - Set **Site URL** to `https://<your-frontend>.railway.app`
+   - Add `https://<your-frontend>.railway.app/**` to **Redirect URLs**
+
 ---
 
 ## Phase 4 — HSTS (infrastructure-level security header)
