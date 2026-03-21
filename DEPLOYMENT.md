@@ -123,8 +123,9 @@ Same variables as the API — the worker uses the same config:
 | `DATABASE_URL` | Same Supabase Session Mode URI |
 | `REDIS_URL` | `${{Redis.REDIS_URL}}` |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `ALLOWED_ORIGINS` | `["https://<your-frontend>.railway.app"]` |
 
-> `ALLOWED_ORIGINS` and `DEV_DEFAULT_USER_ID` are not needed on the worker.
+> The worker does not use `ALLOWED_ORIGINS` (it has no HTTP server), but it loads the same `config.py` which enforces the prod validator — so the var must be set or the worker will refuse to start.
 
 ### Frontend service (`notes-frontend`)
 
