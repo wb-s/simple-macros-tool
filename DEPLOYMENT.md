@@ -15,7 +15,7 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    ```
    postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres
    ```
-3. Run each migration in order:
+3. Run migrations 001–005 in order:
    ```bash
    PGPASSWORD=<password> psql \
      "postgresql://postgres@db.<project-ref>.supabase.co:5432/postgres?sslmode=require" \
@@ -23,6 +23,12 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    # repeat for 002, 003, 004, 005
    ```
    Or paste each file into **Supabase dashboard → SQL Editor** and run.
+
+4. Run migration **006 in Supabase SQL Editor only** — it creates a trigger on `auth.users` which is only accessible from within Supabase (not via external `psql`):
+   - Open **Supabase dashboard → SQL Editor**
+   - Paste the contents of `noteentries-api/app/db/migrations/006_users.sql` and run
+
+   This trigger provisions default workspaces ("Meals", "Workouts") and a note named for the current month/year for every new organic signup. It is skipped for bulk-imported users that have `raw_app_meta_data: {"skip_provisioning": true}` set.
 
 ### 1.2 Configure Auth — Site URL and Redirect URLs
 

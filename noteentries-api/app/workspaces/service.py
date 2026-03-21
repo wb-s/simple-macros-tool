@@ -13,12 +13,35 @@ def _parse_uuid(value: str, label: str = "id") -> uuid.UUID:
         raise HTTPException(status_code=400, detail=f"Invalid {label}")
 
 
+async def _provision_new_user(conn, uid: uuid.UUID) -> list[WorkspaceOut]:
+    note_name = datetime.now().strftime("%B %Y")
+    workspaces = []
+    for ws_name in ("Meals", "Workouts"):
+        ws_row = await conn.fetchrow(
+            f"INSERT INTO workspaces (user_id, name) VALUES ($1, $2) RETURNING {_WORKSPACE_COLS}",
+            uid,
+            ws_name,
+        )
+        ws = WorkspaceOut(**dict(ws_row))
+        await conn.execute(
+            "INSERT INTO notes (workspace_id, user_id, name) VALUES ($1, $2, $3)",
+            ws.id,
+            uid,
+            note_name,
+        )
+        workspaces.append(ws)
+    return workspaces
+
+
 async def list_workspaces(user_id: str) -> list[WorkspaceOut]:
+    uid = uuid.UUID(user_id)
     async with get_conn() as conn:
         rows = await conn.fetch(
             f"SELECT {_WORKSPACE_COLS} FROM workspaces WHERE user_id = $1 ORDER BY created_at ASC",
-            uuid.UUID(user_id),
+            uid,
         )
+        if not rows:
+            return await _provision_new_user(conn, uid)
     return [WorkspaceOut(**dict(r)) for r in rows]
 
 
