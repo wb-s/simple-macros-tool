@@ -5,7 +5,6 @@ from app.core.config import settings
 
 def setup_cors(app: FastAPI) -> None:
     if settings.ENV == "dev":
-        # Allow everything in dev — no auth token is sent so credentials=False is fine
         app.add_middleware(
             CORSMiddleware,
             allow_origins=["*"],

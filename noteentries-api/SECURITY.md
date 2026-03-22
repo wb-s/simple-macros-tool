@@ -1,0 +1,68 @@
+# Security Review Log
+
+## Phase 1 — Hardening (2026-03-20)
+
+### 1. Input size limits on all Pydantic input schemas
+**Files:** `app/workspaces/schemas.py`, `app/notes/schemas.py`, `app/entries/schemas.py`, `app/settings/schemas.py`
+
+Added `Field(max_length=...)` to every user-supplied string field:
+- Workspace name: 100 chars
+- Note name: 200 chars
+- Entry text: 10,000 chars
+- Panel title: 100 chars
+
+### 2. Resource count limits (DB-level guards)
+**Files:** `app/workspaces/service.py`, `app/notes/service.py`, `app/entries/service.py`
+
+Enforce hard caps before inserting to prevent unbounded growth:
+- Workspaces per user: 20
+- Notes per workspace: 100
+- Entries per sync payload: 500
+
+### 3. Rate limit key changed from spoofable header to JWT sub
+**File:** `app/core/rate_limit.py`
+
+Previously used `X-User-ID` request header as the rate limit key — any client could send an arbitrary value to bypass per-user limits. Now extracts the `sub` claim from the Bearer token (without re-verifying the signature, since this is only used for bucketing) and falls back to remote IP for unauthenticated requests.
+
+### 4. JWT `StopIteration` bug fixed
+**File:** `app/auth/supabase_jwks.py`
+
+`next(k for k in jwks["keys"] if k["kid"] == kid)` would raise an unhandled `StopIteration` (or `RuntimeError` in Python 3.7+ per PEP 479) if the JWT's `kid` was not present in the fetched JWKS. Changed to `next(..., None)` with an explicit `HTTPException(401)` on key miss.
+
+### 5. Share token rotated when note is made private
+**File:** `app/notes/service.py`
+
+When `is_public` is set to `False`, the `share_token` is now regenerated with `gen_random_uuid()`. Previously the old token remained valid indefinitely — anyone who had saved the link could still access the note after the owner made it private.
+
+### 6. `user_id` removed from API response schemas
+**Files:** `app/notes/schemas.py`, `app/workspaces/schemas.py`
+
+`NoteOut` and `WorkspaceOut` no longer expose the internal `user_id` UUID. This field is meaningless to clients and leaks internal identifiers that could assist enumeration attacks.
+
+### 7. UUID path parameters wrapped with explicit 400 errors
+**Files:** `app/workspaces/service.py`, `app/notes/service.py`, `app/entries/service.py`
+
+Bare `uuid.UUID(value)` calls on path parameters would raise an unhandled `ValueError` on malformed input, resulting in a 500. Each service now uses a `_parse_uuid()` helper that returns a clean `400 Bad Request`.
+
+### 8. `POST /validation/validate` requires authentication + rate limit
+**File:** `app/api/validation.py`
+
+The validation endpoint was fully public — no auth, no rate limit. Added `Depends(get_current_user)` and `@limiter.limit("60/minute")`.
+
+---
+
+## Phase 2 — Production Hardening (pending)
+
+See open items in production readiness review:
+
+- [ ] Redis-backed rate limiting (in-memory counters don't share state across workers)
+- [ ] Security response headers (HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy)
+- [ ] CORS: explicit `allow_headers` list in prod (no wildcard with credentials)
+- [ ] Rate limit on `GET /public/{share_token}`
+- [ ] JWKS cache invalidation on key miss (automatic retry when Supabase rotates keys)
+- [ ] Fix arq worker `meal_times` JSONB encoding bug
+- [ ] `ENV=prod`, `SUPABASE_URL`, and `ALLOWED_ORIGINS` verified in prod environment
+- [ ] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
+- [ ] Dependency vulnerability audit (`pip audit`)
+- [ ] Secrets sourced from secrets manager, not `.env` files
+- [ ] Request ID / correlation ID logging

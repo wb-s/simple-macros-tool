@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request
 from app.validation.rules import SPEC, SPEC_VERSION, validate_text
 from app.validation.schemas import (
     ValidationRequest,
@@ -7,6 +7,8 @@ from app.validation.schemas import (
     ValidationError,
     SpecResponse,
 )
+from app.auth.dependencies import get_current_user
+from app.core.rate_limit import limiter
 
 router = APIRouter(prefix="/validation", tags=["validation"])
 
@@ -17,7 +19,12 @@ async def get_spec():
 
 
 @router.post("/validate", response_model=ValidationResponse)
-async def validate_entries(body: ValidationRequest):
+@limiter.limit("60/minute")
+async def validate_entries(
+    request: Request,
+    body: ValidationRequest,
+    _user: str = Depends(get_current_user),
+):
     results = []
     for entry in body.entries:
         result = validate_text(entry.text)

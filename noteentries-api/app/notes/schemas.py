@@ -1,15 +1,15 @@
 from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class NoteCreate(BaseModel):
-    name: str = "Untitled"
+    name: str = Field(default="Untitled", max_length=200)
 
 
 class NoteUpdate(BaseModel):
-    name: str
+    name: str = Field(max_length=200)
 
 
 class NoteShareUpdate(BaseModel):
@@ -19,7 +19,6 @@ class NoteShareUpdate(BaseModel):
 class NoteOut(BaseModel):
     id: UUID
     workspace_id: UUID
-    user_id: UUID
     name: str
     client_rev: int
     share_token: UUID
