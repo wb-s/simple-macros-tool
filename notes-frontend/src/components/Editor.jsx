@@ -235,6 +235,23 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     );
   }, []);
 
+  const handlePaste = useCallback((e, index) => {
+    e.preventDefault();
+    const el = lineRefs.current[index];
+    if (!el) return;
+
+    const plain = (e.clipboardData.getData('text/plain') || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n');
+
+    const offset = getCursorOffset(el);
+    const currentText = lines[index].text;
+    const newText = currentText.slice(0, offset) + plain + currentText.slice(offset);
+
+    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, text: newText } : l)));
+    pendingFocus.current = { index, offset: offset + plain.length };
+  }, [lines]);
+
   // ── Share toggle ─────────────────────────────────────────────────────────
   const handleShareToggle = useCallback(async () => {
     if (!file) return;
@@ -314,6 +331,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
             onToggleCollapse={() => handleToggleCollapse(index)}
             onInput={handleInput}
             onKeyDown={(e) => handleKeyDown(e, index)}
+            onPaste={(e) => handlePaste(e, index)}
           />
         ))}
       </div>

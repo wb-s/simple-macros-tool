@@ -8,6 +8,7 @@ const Line = forwardRef(function Line(
     onToggleCollapse,
     onInput,
     onKeyDown,
+    onPaste,
   },
   ref
 ) {
@@ -80,6 +81,7 @@ const Line = forwardRef(function Line(
             onInput(index, text);
           }}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           onMouseDown={(e) => e.stopPropagation()}
         />
       </div>
