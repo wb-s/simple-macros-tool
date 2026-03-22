@@ -22,16 +22,12 @@ function localPrecheck(text, maxLength) {
 
 export default function Editor({ file, onSave, onRename, onShareChange, validationSpec }) {
   const [lines, setLines] = useState([]);
-  const [selectedLines, setSelectedLines] = useState(new Set());
-  const [dragStartIdx, setDragStartIdx] = useState(null);
-  const [contextMenu, setContextMenu] = useState(null);
   const [shareCopied, setShareCopied] = useState(false);
   // { [lineId]: { valid: bool, errors: [] } }
   const [validationState, setValidationState] = useState({});
 
   const lineRefs = useRef([]);
   const pendingFocus = useRef(null);
-  const isDragging = useRef(false);
   const skipNextSave = useRef(false);
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -94,7 +90,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     } else {
       setLines([]);
     }
-    setSelectedLines(new Set());
     skipNextSave.current = true;
   }, [file?.id]);
 
@@ -135,20 +130,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       // Ignore range errors
     }
   });
-
-  // ── Global mouseup ends drag selection ──────────────────────────────────
-  useEffect(() => {
-    const end = () => { isDragging.current = false; setDragStartIdx(null); };
-    window.addEventListener('mouseup', end);
-    return () => window.removeEventListener('mouseup', end);
-  }, []);
-
-  // ── Global click hides context menu ─────────────────────────────────────
-  useEffect(() => {
-    const hide = () => setContextMenu(null);
-    window.addEventListener('click', hide);
-    return () => window.removeEventListener('click', hide);
-  }, []);
 
   // ── Keyboard handler ─────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
@@ -220,10 +201,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
         }
       }
 
-      // ── Escape: clear entry selection ─────────────────────────────────────
-      else if (e.key === 'Escape') {
-        setSelectedLines(new Set());
-      }
     },
     [lines]
   );
@@ -243,54 +220,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       prev.map((l, i) => (i === index ? { ...l, collapsed: !l.collapsed } : l))
     );
   }, []);
-
-  // ── Drag selection ───────────────────────────────────────────────────────
-  const handleLineMouseDown = useCallback((e, index) => {
-    if (e.target.closest('[contenteditable]') || e.target.closest('button')) return;
-    e.preventDefault();
-    isDragging.current = true;
-    setDragStartIdx(index);
-    setSelectedLines(new Set([index]));
-  }, []);
-
-  const handleLineMouseEnter = useCallback(
-    (index) => {
-      if (!isDragging.current || dragStartIdx === null) return;
-      const start = Math.min(dragStartIdx, index);
-      const end = Math.max(dragStartIdx, index);
-      const next = new Set();
-      for (let i = start; i <= end; i++) next.add(i);
-      setSelectedLines(next);
-    },
-    [dragStartIdx]
-  );
-
-  // ── Context menu ─────────────────────────────────────────────────────────
-  const handleLineContextMenu = useCallback(
-    (e, index) => {
-      if (selectedLines.size > 0 && selectedLines.has(index)) {
-        e.preventDefault();
-        setContextMenu({ x: e.clientX, y: e.clientY });
-      }
-    },
-    [selectedLines]
-  );
-
-  const handleCopy = useCallback(async () => {
-    const sorted = [...selectedLines].sort((a, b) => a - b);
-    const text = sorted.map((i) => lines[i]?.text ?? '').join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    setContextMenu(null);
-  }, [selectedLines, lines]);
 
   // ── Share toggle ─────────────────────────────────────────────────────────
   const handleShareToggle = useCallback(async () => {
@@ -330,10 +259,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
   }
 
   return (
-    <div
-      className="editor"
-      onMouseDown={() => { setSelectedLines(new Set()); setContextMenu(null); }}
-    >
+    <div className="editor">
       <div className="editor-header">
         <InlineEdit
           value={file.name}
@@ -369,31 +295,16 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
             key={line.id}
             line={line}
             index={index}
-            isSelected={selectedLines.has(index)}
             validationErrors={validationState[line.id]?.errors ?? []}
             ref={(el) => { lineRefs.current[index] = el; }}
             onToggleCollapse={() => handleToggleCollapse(index)}
             onInput={handleInput}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            onMouseDown={(e) => handleLineMouseDown(e, index)}
-            onMouseEnter={() => handleLineMouseEnter(index)}
-            onContextMenu={(e) => handleLineContextMenu(e, index)}
           />
         ))}
       </div>
 
-      {contextMenu && (
-        <div
-          className="context-menu"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button className="context-menu-item" onClick={handleCopy}>
-            Copy {selectedLines.size} {selectedLines.size === 1 ? 'entry' : 'entries'}
-          </button>
-        </div>
-      )}
+
     </div>
   );
 }
