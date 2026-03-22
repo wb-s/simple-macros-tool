@@ -1,4 +1,5 @@
 import dataclasses
+import json
 import logging
 from arq.connections import RedisSettings
 from app.core.config import settings
@@ -67,16 +68,16 @@ async def parse_entry(ctx: dict, entry_id: str) -> None:
             row["note_id"],
             row["workspace_id"],
             parsed.date,
-            parsed.tags,
+            json.dumps(parsed.tags or []),
             parsed.notes,
             parsed.entry_type,
-            exercises_data,
-            meal_times_data,
+            json.dumps(exercises_data),
+            json.dumps(meal_times_data),
             parsed.body_weight,
-            parsed.general_notes or [],
+            json.dumps(parsed.general_notes or []),
             PARSE_VERSION,
             parse_status,
-            parse_errors,
+            json.dumps(parse_errors),
         )
 
     logger.info(

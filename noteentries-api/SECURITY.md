@@ -55,14 +55,16 @@ The validation endpoint was fully public — no auth, no rate limit. Added `Depe
 
 See open items in production readiness review:
 
-- [ ] Redis-backed rate limiting (in-memory counters don't share state across workers)
-- [ ] Security response headers (HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy)
-- [ ] CORS: explicit `allow_headers` list in prod (no wildcard with credentials)
-- [ ] Rate limit on `GET /public/{share_token}`
-- [ ] JWKS cache invalidation on key miss (automatic retry when Supabase rotates keys)
-- [ ] Fix arq worker `meal_times` JSONB encoding bug
-- [ ] `ENV=prod`, `SUPABASE_URL`, and `ALLOWED_ORIGINS` verified in prod environment
+- [x] Redis-backed rate limiting — `storage_uri=settings.REDIS_URL` passed to `Limiter` in `app/core/rate_limit.py`
+- [x] Security response headers — `SecurityHeadersMiddleware` added in `app/core/security_headers.py`, registered in `app/main.py`. Sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
+  - ⚠️  **HSTS (`Strict-Transport-Security`) must be configured at the infrastructure layer** (Railway's proxy / nginx), NOT in the app. Setting it in the app would activate it over plain HTTP in dev, causing browsers to permanently refuse HTTP connections to the host.
+- [x] CORS: explicit `allow_headers` in prod — replaced `["*"]` with `["Authorization", "Content-Type"]` in the prod branch of `app/core/cors.py`
+- [x] Rate limit on `GET /public/{share_token}` — `@limiter.limit("30/minute")` added, keyed by IP in `app/api/public.py`
+- [x] JWKS cache invalidation on key miss — `_get_jwks(force=True)` retry added to `verify_jwt` in `app/auth/supabase_jwks.py`; unknown `kid` now triggers one fresh JWKS fetch before returning 401
+- [x] Fix arq worker JSONB encoding bug — `json.dumps()` applied to all JSONB parameters (`tags`, `exercises`, `meal_times`, `general_notes`, `parse_errors`) in `app/jobs/worker.py`; asyncpg requires explicit JSON serialization for list/dict columns
+- [x] Prod config validation — `model_validator` added to `app/core/config.py`; app refuses to start if `ENV=prod` and `SUPABASE_URL` or `ALLOWED_ORIGINS` are missing
 - [ ] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
 - [ ] Dependency vulnerability audit (`pip audit`)
 - [ ] Secrets sourced from secrets manager, not `.env` files
-- [ ] Request ID / correlation ID logging
+- [x] Request ID / correlation ID logging — `RequestLoggingMiddleware` in `app/core/request_logging.py` generates `X-Request-ID` per request, logs method/path/status/duration; slow requests (>2s) emit WARNING. JSON formatter in `app/core/logging_config.py` used in prod, plain text in dev.
+- [ ] **Log viewer** — logs are emitted as structured JSON to stdout (viewable in Railway dashboard today). When ready, connect a dedicated log viewer. Betterstack Logtail has a free tier and a native Railway integration — zero code changes required, toggle in Railway dashboard.
