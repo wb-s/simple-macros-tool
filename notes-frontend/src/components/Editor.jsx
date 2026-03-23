@@ -26,6 +26,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
   // { [lineId]: { valid: bool, errors: [] } }
   const [validationState, setValidationState] = useState({});
   const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const [hasFocus, setHasFocus] = useState(false);
 
   const lineRefs = useRef([]);
   const pendingFocus = useRef(null);
@@ -91,7 +92,9 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     const vv = window.visualViewport;
     if (!vv) return;
     const update = () => {
-      setKeyboardOffset(Math.max(0, window.innerHeight - vv.offsetTop - vv.height));
+      // document.documentElement.clientHeight is stable on iOS (unlike window.innerHeight
+      // which changes as Safari's address bar shows/hides)
+      setKeyboardOffset(Math.max(0, document.documentElement.clientHeight - vv.height));
     };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
@@ -253,10 +256,12 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
 
   const handleFocus = useCallback((index) => {
     focusedIndexRef.current = index;
+    setHasFocus(true);
   }, []);
 
   const handleBlur = useCallback(() => {
     focusedIndexRef.current = null;
+    setHasFocus(false);
   }, []);
 
   const handleToggleCollapse = useCallback((index) => {
@@ -368,8 +373,8 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
         ))}
       </div>
 
-      {isMobile && keyboardOffset > 50 && (
-        <div className="mobile-entry-toolbar" style={{ bottom: keyboardOffset }}>
+      {isMobile && hasFocus && (
+        <div className="mobile-entry-toolbar" style={{ bottom: keyboardOffset > 0 ? keyboardOffset : 56 }}>
           <button
             className="mobile-entry-toolbar-btn"
             onPointerDown={(e) => e.preventDefault()}
