@@ -216,6 +216,37 @@
   background: #f3f4f6;
 }
 
+/* ── Mobile keyboard toolbar ─────────────────────────────────────────────── */
+.mobile-entry-toolbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+}
+
+.mobile-entry-toolbar-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 500;
+  color: #374151;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-entry-toolbar-btn:active {
+  background: #e5e7eb;
+}
+
 /* ── Validation ──────────────────────────────────────────────────────────── */
 .line-row--invalid .line-text--invalid {
   color: #dc2626;

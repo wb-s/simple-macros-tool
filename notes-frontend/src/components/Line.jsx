@@ -9,6 +9,8 @@ const Line = forwardRef(function Line(
     onInput,
     onKeyDown,
     onPaste,
+    onFocus,
+    onBlur,
   },
   ref
 ) {
@@ -82,6 +84,8 @@ const Line = forwardRef(function Line(
           }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
+          onFocus={onFocus}
+          onBlur={onBlur}
           onMouseDown={(e) => e.stopPropagation()}
         />
       </div>

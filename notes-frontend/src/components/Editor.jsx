@@ -20,15 +20,17 @@ function localPrecheck(text, maxLength) {
   return [];
 }
 
-export default function Editor({ file, onSave, onRename, onShareChange, validationSpec }) {
+export default function Editor({ file, onSave, onRename, onShareChange, validationSpec, isMobile }) {
   const [lines, setLines] = useState([]);
   const [shareCopied, setShareCopied] = useState(false);
   // { [lineId]: { valid: bool, errors: [] } }
   const [validationState, setValidationState] = useState({});
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   const lineRefs = useRef([]);
   const pendingFocus = useRef(null);
   const skipNextSave = useRef(false);
+  const focusedIndexRef = useRef(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const validationSpecRef = useRef(validationSpec);
@@ -82,6 +84,22 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     const t = setTimeout(runServerValidate, 50);
     return () => clearTimeout(t);
   }, [file?.id, runServerValidate]);
+
+  // ── Mobile: track keyboard height via visualViewport ────────────────────
+  useEffect(() => {
+    if (!isMobile) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      setKeyboardOffset(Math.max(0, window.innerHeight - vv.offsetTop - vv.height));
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, [isMobile]);
 
   // ── Load lines when file changes ────────────────────────────────────────
   useEffect(() => {
@@ -161,12 +179,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       // ── Shift+Enter: create a fresh blank entry above, leave current intact ──
       if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault();
-        setLines((prev) => {
-          const next = [...prev];
-          next.splice(index, 0, makeLine(''));
-          return next;
-        });
-        pendingFocus.current = { index: index, offset: 0 };
+        insertEntryAbove(index);
       }
 
       // ── Enter: insert a newline within the current entry ─────────────────────
@@ -216,7 +229,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       }
 
     },
-    [lines, focusEntry]
+    [lines, focusEntry, insertEntryAbove]
   );
 
   const handleInput = useCallback((index, text) => {
@@ -228,6 +241,23 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     if (serverValidateTimerRef.current) clearTimeout(serverValidateTimerRef.current);
     serverValidateTimerRef.current = setTimeout(runServerValidate, 3500);
   }, [runLocalCheck, runServerValidate]);
+
+  const insertEntryAbove = useCallback((index) => {
+    setLines((prev) => {
+      const next = [...prev];
+      next.splice(index, 0, makeLine(''));
+      return next;
+    });
+    pendingFocus.current = { index, offset: 0 };
+  }, []);
+
+  const handleFocus = useCallback((index) => {
+    focusedIndexRef.current = index;
+  }, []);
+
+  const handleBlur = useCallback(() => {
+    focusedIndexRef.current = null;
+  }, []);
 
   const handleToggleCollapse = useCallback((index) => {
     setLines((prev) =>
@@ -332,10 +362,26 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
             onInput={handleInput}
             onKeyDown={(e) => handleKeyDown(e, index)}
             onPaste={(e) => handlePaste(e, index)}
+            onFocus={() => handleFocus(index)}
+            onBlur={handleBlur}
           />
         ))}
       </div>
 
+      {isMobile && keyboardOffset > 50 && (
+        <div className="mobile-entry-toolbar" style={{ bottom: keyboardOffset }}>
+          <button
+            className="mobile-entry-toolbar-btn"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const idx = focusedIndexRef.current;
+              if (idx !== null) insertEntryAbove(idx);
+            }}
+          >
+            + New entry
+          </button>
+        </div>
+      )}
 
     </div>
   );

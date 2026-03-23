@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'; // useEffect u
 import LeftPanel from './components/LeftPanel.jsx';
 import Editor from './components/Editor.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
+import MobileShell from './components/MobileShell.jsx';
 import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AuthPage from './auth/AuthPage.jsx';
@@ -25,6 +26,17 @@ export default function App() {
   const [noteData, setNoteData] = useState({});
   const [validationSpec, setValidationSpec] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia('(max-width: 768px)').matches
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const handler = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
 
   // Always-fresh refs so debounced callbacks avoid stale closures
   const workspacesRef = useRef(workspaces);
@@ -353,6 +365,33 @@ function AppShell({
   // ── Render ───────────────────────────────────────────────────────────────
   if (loading) {
     return <div className="app app--loading">Loading…</div>;
+  }
+
+  if (isMobile) {
+    return (
+      <MobileShell
+        panelTitle={panelTitle}
+        onRenamePanelTitle={renamePanelTitle}
+        workspaces={workspaces}
+        activeFileId={activeFileId}
+        activeWorkspaceId={activeWorkspaceId}
+        onCreateWorkspace={createWorkspace}
+        onCreateFile={createFile}
+        onSelectFile={selectFile}
+        onRenameWorkspace={renameWorkspace}
+        onRenameFile={renameFile}
+        onDeleteWorkspace={deleteWorkspace}
+        onDeleteFile={deleteFile}
+        onToggleWorkspace={toggleWorkspaceExpanded}
+        activeFile={activeFile}
+        onSave={saveFile}
+        onShareChange={handleShareChange}
+        onRename={(name) => renameFile(activeFileId, name)}
+        validationSpec={validationSpec}
+        user={user}
+        onSignOut={signOut}
+      />
+    );
   }
 
   return (
