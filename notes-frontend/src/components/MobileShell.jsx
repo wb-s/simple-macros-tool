@@ -1,17 +1,15 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import LeftPanel from './LeftPanel.jsx';
 import Editor from './Editor.jsx';
 import ChatPanel from './ChatPanel.jsx';
-import SettingsPanel from './SettingsPanel.jsx';
 import './MobileShell.css';
 
-const TABS = ['files', 'entries', 'ai', 'settings'];
+const TABS = ['files', 'entries', 'ai'];
 
 const TAB_BAR = [
-  { id: 'files',    icon: '≡', label: 'Files'    },
-  { id: 'entries',  icon: '▤', label: 'Entries'  },
-  { id: 'ai',       icon: '✦', label: 'AI'       },
-  { id: 'settings', icon: '⚙', label: 'Settings' },
+  { id: 'files',   icon: '≡', label: 'Files'   },
+  { id: 'entries', icon: '▤', label: 'Entries' },
+  { id: 'ai',      icon: '✦', label: 'AI'      },
 ];
 
 export default function MobileShell({
@@ -24,7 +22,6 @@ export default function MobileShell({
   user, onSignOut,
 }) {
   const [activeTab, setActiveTab] = useState('files');
-  const touchStartRef = useRef(null);
 
   // Auto-navigate to entries panel when a file is selected
   const handleSelectFile = useCallback((fileId, workspaceId) => {
@@ -32,44 +29,9 @@ export default function MobileShell({
     setActiveTab('entries');
   }, [onSelectFile]);
 
-  const handleTouchStart = (e) => {
-    const isEditable = e.target.contentEditable === 'true';
-    const tag = e.target.tagName.toLowerCase();
-    const isInteractive = ['input', 'textarea', 'button', 'select'].includes(tag) || isEditable;
-    if (isInteractive) {
-      touchStartRef.current = null;
-      return;
-    }
-    touchStartRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-    };
-  };
-
-  const handleTouchEnd = (e) => {
-    if (!touchStartRef.current) return;
-    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
-    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
-    touchStartRef.current = null;
-
-    // Require 80px horizontal movement, and more horizontal than vertical
-    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy)) return;
-
-    const currentIndex = TABS.indexOf(activeTab);
-    if (dx < 0 && currentIndex < TABS.length - 1) {
-      setActiveTab(TABS[currentIndex + 1]);
-    } else if (dx > 0 && currentIndex > 0) {
-      setActiveTab(TABS[currentIndex - 1]);
-    }
-  };
-
   return (
     <div className="mobile-shell">
-      <div
-        className="mobile-content"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
+      <div className="mobile-content">
         {activeTab === 'files' && (
           <LeftPanel
             panelTitle={panelTitle}
@@ -101,9 +63,6 @@ export default function MobileShell({
           />
         )}
         {activeTab === 'ai' && <ChatPanel />}
-        {activeTab === 'settings' && (
-          <SettingsPanel user={user} onSignOut={onSignOut} />
-        )}
       </div>
 
       <nav className="mobile-tab-bar">

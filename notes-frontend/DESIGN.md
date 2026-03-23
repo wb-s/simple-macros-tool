@@ -24,38 +24,20 @@ Detection: `window.matchMedia('(max-width: 768px)')` in JS (responds to resize).
 ## Mobile Navigation
 
 ### Bottom Tab Bar
-Four tabs, fixed at the bottom of the screen (56px height):
+Three tabs, fixed at the bottom of the screen (56px height + safe area inset):
 
 | Tab | Icon | Panel |
 |-----|------|-------|
 | Files | ≡ | Workspace and file tree (LeftPanel) |
 | Entries | ▤ | Note entries editor (Editor) |
 | AI | ✦ | AI assistant (ChatPanel) |
-| Settings | ⚙ | Sign out, account info (SettingsPanel) |
 
 Active tab: dark (`#111827`). Inactive: grey (`#9ca3af`).
 
-### Swipe Gestures
-Swipe left/right on the content area to cycle through panels in tab order (Files → Entries → AI → Settings).
-
-Rules:
-- Minimum 80px horizontal movement to trigger
-- Horizontal movement must exceed vertical movement (avoids conflict with scroll)
-- Swipe is ignored when touch starts on an interactive element (`contenteditable`, `input`, `textarea`, `button`) — critical for text editing in the Entries panel
+Sign out is accessible from the footer of the Files panel — no separate Settings tab needed.
 
 ### Auto-navigation
 Selecting a file from the Files panel automatically switches to the Entries panel.
-
----
-
-## Settings Panel (Mobile)
-Accessible via the Settings tab. Contains:
-- User email (read-only)
-- Sign out button
-
-Share toggle and copy link remain in the Editor header since they are per-note contextual actions, not global settings.
-
-Note: the Files panel (LeftPanel) also has a sign out button in its footer — this is intentional, not a duplicate to remove. Both are accessible paths.
 
 ---
 
