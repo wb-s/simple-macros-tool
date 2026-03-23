@@ -14,8 +14,9 @@
   flex-direction: column;
 }
 
-/* Override LeftPanel fixed width so it fills the mobile panel */
-.mobile-content .left-panel {
+/* Override fixed panel widths so each fills the mobile content area */
+.mobile-content .left-panel,
+.mobile-content .chat-panel {
   width: 100%;
   min-width: 0;
   max-width: 100%;
