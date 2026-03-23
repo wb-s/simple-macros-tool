@@ -171,6 +171,15 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     } catch { /* ignore */ }
   }, []);
 
+  const insertEntryAbove = useCallback((index) => {
+    setLines((prev) => {
+      const next = [...prev];
+      next.splice(index, 0, makeLine(''));
+      return next;
+    });
+    pendingFocus.current = { index, offset: 0 };
+  }, []);
+
   // ── Keyboard handler ─────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
     (e, index) => {
@@ -241,15 +250,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     if (serverValidateTimerRef.current) clearTimeout(serverValidateTimerRef.current);
     serverValidateTimerRef.current = setTimeout(runServerValidate, 3500);
   }, [runLocalCheck, runServerValidate]);
-
-  const insertEntryAbove = useCallback((index) => {
-    setLines((prev) => {
-      const next = [...prev];
-      next.splice(index, 0, makeLine(''));
-      return next;
-    });
-    pendingFocus.current = { index, offset: 0 };
-  }, []);
 
   const handleFocus = useCallback((index) => {
     focusedIndexRef.current = index;

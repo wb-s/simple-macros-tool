@@ -82,6 +82,7 @@ export default function App() {
     workspacesRef={workspacesRef}
     noteDataRef={noteDataRef}
     saveTimerRef={saveTimerRef}
+    isMobile={isMobile}
   />;
 }
 
@@ -95,6 +96,7 @@ function AppShell({
   noteData, setNoteData,
   validationSpec, setValidationSpec,
   loading, setLoading,
+  isMobile,
   workspacesRef, noteDataRef, saveTimerRef,
 }) {
   // ── Initial load ─────────────────────────────────────────────────────────
