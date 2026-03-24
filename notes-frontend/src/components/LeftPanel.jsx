@@ -85,14 +85,15 @@ function WorkspaceItem({
   onDeleteFile,
 }) {
   const [hovered, setHovered] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <div className="workspace-item">
       <div
         className={`workspace-row${isActiveWorkspace ? ' workspace-row--active' : ''}`}
         onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onToggle}
+        onMouseLeave={() => { setHovered(false); setConfirming(false); }}
+        onClick={confirming ? undefined : onToggle}
       >
         <span className="workspace-arrow">
           {workspace.expanded ? '▾' : '▸'}
@@ -103,22 +104,40 @@ function WorkspaceItem({
           trigger="dblclick"
           className="workspace-name"
         />
-        <div className="row-actions" style={{ opacity: hovered ? 1 : 0 }}>
-          <button
-            className="icon-btn icon-btn--sm"
-            title="New File"
-            onClick={(e) => { e.stopPropagation(); onCreateFile(); }}
-          >
-            +
-          </button>
-          <button
-            className="icon-btn icon-btn--sm icon-btn--danger"
-            title="Delete Workspace"
-            onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          >
-            ×
-          </button>
-        </div>
+        {confirming ? (
+          <div className="row-actions workspace-confirm">
+            <span className="workspace-confirm-label">Delete?</span>
+            <button
+              className="confirm-btn confirm-btn--cancel"
+              onClick={(e) => { e.stopPropagation(); setConfirming(false); }}
+            >
+              Cancel
+            </button>
+            <button
+              className="confirm-btn confirm-btn--delete"
+              onClick={(e) => { e.stopPropagation(); onDelete(); }}
+            >
+              Delete
+            </button>
+          </div>
+        ) : (
+          <div className="row-actions" style={{ opacity: hovered ? 1 : 0 }}>
+            <button
+              className="icon-btn icon-btn--sm"
+              title="New File"
+              onClick={(e) => { e.stopPropagation(); onCreateFile(); }}
+            >
+              +
+            </button>
+            <button
+              className="icon-btn icon-btn--sm icon-btn--danger"
+              title="Delete Workspace"
+              onClick={(e) => { e.stopPropagation(); setConfirming(true); }}
+            >
+              ×
+            </button>
+          </div>
+        )}
       </div>
 
       {workspace.expanded && (
