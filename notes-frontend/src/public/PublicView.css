@@ -116,3 +116,23 @@ body:has(.pv-shell) {
   color: #9ca3af;
   padding: 16px 0;
 }
+
+/* ── Footer ──────────────────────────────────────────────────────────────── */
+.pv-footer {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+  text-align: center;
+}
+
+.pv-footer-link {
+  font-size: 12px;
+  color: #9ca3af;
+  text-decoration: none;
+}
+
+.pv-footer-link:hover {
+  color: #6b7280;
+  text-decoration: underline;
+}
+

@@ -70,6 +70,15 @@ export default function PublicView({ shareToken }) {
           );
         })}
       </div>
+
+      <footer className="pv-footer">
+        <a
+          className="pv-footer-link"
+          href={import.meta.env.VITE_FRONTEND_URL ?? '/'}
+        >
+          by ©undergroundstudios.io
+        </a>
+      </footer>
     </div>
   );
 }
