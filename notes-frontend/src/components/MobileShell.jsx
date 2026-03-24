@@ -19,7 +19,7 @@ export default function MobileShell({
   onRenameWorkspace, onRenameFile,
   onDeleteWorkspace, onDeleteFile, onToggleWorkspace,
   activeFile, onSave, onShareChange, onRename, validationSpec,
-  user, onSignOut,
+  user, onSignOut, onDeleteAccount,
 }) {
   const [activeTab, setActiveTab] = useState('files');
 
@@ -49,6 +49,7 @@ export default function MobileShell({
             onToggleWorkspace={onToggleWorkspace}
             userEmail={user.email}
             onSignOut={onSignOut}
+            onDeleteAccount={onDeleteAccount}
           />
         )}
         {activeTab === 'entries' && (

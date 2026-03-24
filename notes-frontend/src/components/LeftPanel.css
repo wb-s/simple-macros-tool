@@ -278,3 +278,82 @@
   color: #111827;
   border-color: #9ca3af;
 }
+
+.footer-delete-btn {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  color: #ef4444;
+  background: none;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.1s, border-color 0.1s, background 0.1s;
+}
+
+.footer-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: #ef4444;
+}
+
+.footer-confirm-delete {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.footer-confirm-label {
+  font-size: 11px;
+  color: #374151;
+  line-height: 1.4;
+}
+
+.footer-confirm-error {
+  font-size: 11px;
+  color: #ef4444;
+}
+
+.footer-confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.footer-confirm-btn {
+  flex: 1;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 500;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.footer-confirm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.footer-confirm-btn--cancel {
+  color: #6b7280;
+  background: none;
+  border-color: #e5e7eb;
+}
+
+.footer-confirm-btn--cancel:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.footer-confirm-btn--delete {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.2);
+}
+
+.footer-confirm-btn--delete:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.15);
+}

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from './supabaseClient.js';
+import { api } from '../api.js';
 
 const AuthContext = createContext(null);
 
@@ -58,6 +59,14 @@ export function AuthProvider({ children }) {
     if (error) throw error;
   }
 
+  async function deleteAccount() {
+    await api.deleteAccount();
+    // Sign out locally to clear the JWT from memory and localStorage.
+    // The token is still technically valid until expiry, so this must
+    // happen immediately after deletion.
+    if (supabase) await supabase.auth.signOut();
+  }
+
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -65,7 +74,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, session, getToken, signIn, signUp, signInWithGitHub, signOut }}>
+    <AuthContext.Provider value={{ user, session, getToken, signIn, signUp, signInWithGitHub, deleteAccount, signOut }}>
       {children}
     </AuthContext.Provider>
   );

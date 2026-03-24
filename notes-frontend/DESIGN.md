@@ -123,7 +123,23 @@ If `VITE_SUPABASE_URL` is not set (Supabase client is null) and `VITE_DEV_BYPASS
 
 ## User Account Deletion
 
-When a user is deleted from `auth.users` (via Supabase dashboard or future self-delete flow), all their app data is automatically removed via cascading foreign keys added in migration `007_user_cascade_delete.sql`:
+### In-app delete flow
+A "Delete account" button lives in the left panel footer alongside Sign out. Clicking it shows an inline confirmation replacing the footer:
+
+```
+Delete account and all data?  [Cancel]  [Delete]
+```
+
+Confirming calls `DELETE /account` on the API, which uses the Supabase service role key to delete the user from `auth.users` server-side. The frontend then signs out immediately to clear the JWT from memory and localStorage (the token remains technically valid until expiry, so local sign-out is required).
+
+### API endpoint security
+- `user_id` is derived exclusively from the verified JWT (`get_current_user` dependency) — never from the request body, preventing IDOR
+- The Supabase service role key never leaves the backend (server env var only)
+- Rate limited to 5 requests/minute per user
+- In dev mode (no service role key configured), the endpoint logs and returns 204 without calling Supabase
+
+### Data cascade
+All user data is removed automatically via cascading foreign keys (migration `007_user_cascade_delete.sql`):
 
 ```
 auth.users DELETE → workspaces DELETE CASCADE → notes DELETE CASCADE → entry_raw DELETE CASCADE

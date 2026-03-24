@@ -52,6 +52,9 @@ export const api = {
   setNoteSharing: (wsId, noteId, isPublic) =>
     req('PATCH', `/workspaces/${wsId}/notes/${noteId}/share`, { is_public: isPublic }),
 
+  // Account
+  deleteAccount: () => req('DELETE', '/account'),
+
   // Entries
   getEntries: (wsId, noteId) =>
     req('GET', `/workspaces/${wsId}/notes/${noteId}/entries`),

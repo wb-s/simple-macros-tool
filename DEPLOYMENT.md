@@ -24,11 +24,14 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    ```
    Or paste each file into **Supabase dashboard → SQL Editor** and run.
 
-4. Run migration **006 in Supabase SQL Editor only** — it creates a trigger on `auth.users` which is only accessible from within Supabase (not via external `psql`):
+4. Run migrations **006 and 007 in Supabase SQL Editor only** — these reference `auth.users` which is only accessible from within Supabase (not via external `psql`):
    - Open **Supabase dashboard → SQL Editor**
-   - Paste the contents of `noteentries-api/app/db/migrations/006_users.sql` and run
+   - Paste and run `noteentries-api/app/db/migrations/006_users.sql`
+   - Paste and run `noteentries-api/app/db/migrations/007_user_cascade_delete.sql`
 
-   This trigger provisions default workspaces ("Meals", "Workouts") and a note named for the current month/year for every new organic signup. It is skipped for bulk-imported users that have `raw_app_meta_data: {"skip_provisioning": true}` set.
+   **006** creates a trigger that provisions default workspaces ("Meals", "Workouts") and a note named for the current month/year for every new organic signup. Skipped for bulk-imported users with `raw_app_meta_data: {"skip_provisioning": true}`.
+
+   **007** adds cascading foreign keys from `workspaces` and `notes` to `auth.users`, so deleting a user automatically wipes all their data. Also cleans up any orphaned rows from previously deleted accounts.
 
 ### 1.2 Configure Auth — Site URL and Redirect URLs
 
@@ -114,6 +117,7 @@ Set these in the Railway dashboard for each service: **service → Variables tab
 | `DATABASE_URL` | Supabase **Session Mode** pooler URI (see note below) |
 | `REDIS_URL` | Reference Railway Redis: `${{Redis.REDIS_URL}}` |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (see reference below) |
 | `ALLOWED_ORIGINS` | `["https://<your-frontend>.railway.app"]` |
 
 > **DATABASE_URL note:** Use the **Session Mode pooler** from Supabase (Settings → Database → Connection Pooling → Session mode, port 5432). This is safe with asyncpg's connection pool. Do **not** use Transaction Mode (port 6543) — it conflicts with asyncpg's prepared statements.
@@ -188,5 +192,6 @@ No code change required — this was intentionally left at the infrastructure la
 | Value | Where to find it |
 |-------|-----------------|
 | `SUPABASE_URL` | Supabase dashboard → Settings → API → Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase dashboard → Settings → API → Project API keys → `service_role` (keep secret — bypasses RLS) |
 | `VITE_SUPABASE_ANON_KEY` | Supabase dashboard → Settings → API → Project API keys → `anon` `public` |
 | `DATABASE_URL` | Supabase dashboard → Settings → Database → Connection Pooling → Session mode |
