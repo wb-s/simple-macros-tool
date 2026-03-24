@@ -25,15 +25,12 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
   const [shareCopied, setShareCopied] = useState(false);
   // { [lineId]: { valid: bool, errors: [] } }
   const [validationState, setValidationState] = useState({});
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-  const [hasFocus, setHasFocus] = useState(false);
 
   const lineRefs = useRef([]);
   const pendingFocus = useRef(null);
   const skipNextSave = useRef(false);
   const focusedIndexRef = useRef(null);
   const lastEnterRef = useRef(null); // { time, index, insertedAt }
-  const fullHeightRef = useRef(document.documentElement.clientHeight);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const validationSpecRef = useRef(validationSpec);
@@ -88,26 +85,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     return () => clearTimeout(t);
   }, [file?.id, runServerValidate]);
 
-  // ── Mobile: track keyboard height via visualViewport ────────────────────
-  useEffect(() => {
-    if (!isMobile) return;
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => {
-      // fullHeightRef captured at mount (before keyboard open) gives a stable reference
-      // height. document.documentElement.clientHeight can shrink on some iOS versions
-      // as Safari chrome shows/hides, so we take the max of both for reliability.
-      const stableHeight = Math.max(fullHeightRef.current, document.documentElement.clientHeight);
-      fullHeightRef.current = stableHeight;
-      setKeyboardOffset(Math.max(0, stableHeight - vv.height));
-    };
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-    };
-  }, [isMobile]);
 
   // ── Load lines when file changes ────────────────────────────────────────
   useEffect(() => {
@@ -281,12 +258,10 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
 
   const handleFocus = useCallback((index) => {
     focusedIndexRef.current = index;
-    setHasFocus(true);
   }, []);
 
   const handleBlur = useCallback(() => {
     focusedIndexRef.current = null;
-    setHasFocus(false);
   }, []);
 
   const handleToggleCollapse = useCallback((index) => {
@@ -397,21 +372,6 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
           />
         ))}
       </div>
-
-      {isMobile && hasFocus && (
-        <div className="mobile-entry-toolbar" style={{ bottom: keyboardOffset > 0 ? keyboardOffset : 56 }}>
-          <button
-            className="mobile-entry-toolbar-btn"
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => {
-              const idx = focusedIndexRef.current;
-              if (idx !== null) insertEntryAbove(idx);
-            }}
-          >
-            + New entry
-          </button>
-        </div>
-      )}
 
     </div>
   );

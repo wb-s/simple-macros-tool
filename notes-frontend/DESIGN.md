@@ -57,12 +57,10 @@ Each entry (`Line`) is a block of text that can contain internal newlines (`\n`)
 - `Backspace` at start of entry — merge with the previous entry
 - `Arrow Up / Down` — navigate between entries when at the first/last visual line
 
-### New Entry on Mobile (Keyboard Toolbar)
-`Shift+Enter` is unavailable on mobile soft keyboards. When an entry is focused, a `+ New entry` toolbar appears above the keyboard (or above the tab bar if keyboard offset is not detected).
+### New Entry on Mobile (Double-tap Return)
+`Shift+Enter` is unavailable on mobile soft keyboards. Instead, double-tapping Return (two taps within 350ms) creates a new entry above the current one. The first tap inserts a `\n` as normal; the second tap detects the double-tap via `lastEnterRef` (stores `{ time, index, insertedAt }`), removes the `\n` from the first tap, and calls `insertEntryAbove`.
 
-Implementation: `visualViewport` API tracks keyboard height using `document.documentElement.clientHeight - visualViewport.height` (`document.documentElement.clientHeight` is used instead of `window.innerHeight` because `window.innerHeight` is unreliable on iOS Safari — it changes as the address bar shows/hides). Toolbar is `position: fixed`, shown when `hasFocus` is true, positioned at `bottom: keyboardOffset` when keyboard is open or `bottom: 56px` (above tab bar) otherwise.
-
-The toolbar button uses `onPointerDown: preventDefault` to prevent the focused entry from blurring when the button is tapped.
+A floating `+ New entry` toolbar above the keyboard was attempted but removed — `position: fixed` positioning via `visualViewport` is unreliable on iOS Safari (toolbar appears at wrong position on real devices despite working correctly in desktop Chrome's mobile emulator).
 
 ---
 
