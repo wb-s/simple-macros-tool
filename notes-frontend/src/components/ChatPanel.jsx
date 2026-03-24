@@ -7,7 +7,7 @@ export default function ChatPanel() {
   return (
     <div className="chat-panel">
       <div className="chat-header">
-        <span className="chat-title">AI Assistant</span>
+        <span className="chat-title">Agent</span>
         <span className="chat-badge">Coming soon</span>
       </div>
 
@@ -15,8 +15,8 @@ export default function ChatPanel() {
         <div className="chat-placeholder">
           <div className="chat-placeholder-icon">✦</div>
           <p className="chat-placeholder-text">
-            Ask the AI assistant anything about your notes, get summaries of
-            sales calls, or request follow-up actions.
+            Ask the agent anything about your notes, get summaries of workout
+            or meal trends, or request follow-up actions.
           </p>
         </div>
       </div>

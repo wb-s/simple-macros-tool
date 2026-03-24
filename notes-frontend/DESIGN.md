@@ -10,7 +10,7 @@ Reference document for UI/UX decisions made during development.
 Three-panel horizontal layout:
 1. **Left panel** (240px fixed) — workspace and file navigation
 2. **Editor** (flex: 1) — active note entries
-3. **Chat panel** (300px fixed) — AI assistant (coming soon)
+3. **Agent panel** (300px fixed) — agent assistant (coming soon)
 
 Panels are separated by 1px dividers. All panels are `100vh` with internal scrolling.
 
@@ -24,20 +24,25 @@ Detection: `window.matchMedia('(max-width: 768px)')` in JS (responds to resize).
 ## Mobile Navigation
 
 ### Bottom Tab Bar
-Three tabs, fixed at the bottom of the screen (56px height + safe area inset):
+Three tabs, fixed at the bottom of the screen. Height is `56px` + `env(safe-area-inset-bottom)` to account for the iPhone home indicator. Tab buttons are pinned to 56px so labels sit in the upper portion and the safe area below is just background.
 
 | Tab | Icon | Panel |
 |-----|------|-------|
 | Files | ≡ | Workspace and file tree (LeftPanel) |
 | Entries | ▤ | Note entries editor (Editor) |
-| AI | ✦ | AI assistant (ChatPanel) |
+| Agent | ✦ | Agent assistant (ChatPanel) |
 
 Active tab: dark (`#111827`). Inactive: grey (`#9ca3af`).
 
-Sign out is accessible from the footer of the Files panel — no separate Settings tab needed.
+Sign out is accessible from the footer of the Files panel — no separate Settings tab.
+
+Swipe gestures were removed — tab bar only. Swipe conflicts with text editing in the Entries panel and adds unpredictable navigation for a three-tab layout.
 
 ### Auto-navigation
 Selecting a file from the Files panel automatically switches to the Entries panel.
+
+### iOS Safari viewport
+`height: 100dvh` with `100vh` fallback. `100dvh` (dynamic viewport height, iOS 15.4+) excludes the browser chrome so the tab bar is never hidden behind Safari's toolbar. Panel widths that were fixed on desktop (`left-panel: 240px`, `chat-panel: 300px`) are overridden to `width: 100%` in `MobileShell.css`.
 
 ---
 
@@ -53,11 +58,11 @@ Each entry (`Line`) is a block of text that can contain internal newlines (`\n`)
 - `Arrow Up / Down` — navigate between entries when at the first/last visual line
 
 ### New Entry on Mobile (Keyboard Toolbar)
-`Shift+Enter` is unavailable on mobile soft keyboards. When an entry is focused and the soft keyboard is open, a toolbar appears just above the keyboard with a `+ New entry` button.
+`Shift+Enter` is unavailable on mobile soft keyboards. When an entry is focused, a `+ New entry` toolbar appears above the keyboard (or above the tab bar if keyboard offset is not detected).
 
-Implementation: `visualViewport` API tracks keyboard height (`window.innerHeight - visualViewport.height`). Toolbar is `position: fixed` and repositions reactively. Shown only when `keyboardOffset > 50px` (keyboard is open). Works on iOS Safari and Android Chrome.
+Implementation: `visualViewport` API tracks keyboard height using `document.documentElement.clientHeight - visualViewport.height` (`document.documentElement.clientHeight` is used instead of `window.innerHeight` because `window.innerHeight` is unreliable on iOS Safari — it changes as the address bar shows/hides). Toolbar is `position: fixed`, shown when `hasFocus` is true, positioned at `bottom: keyboardOffset` when keyboard is open or `bottom: 56px` (above tab bar) otherwise.
 
-The toolbar button uses `onPointerDown: preventDefault` to prevent the focused entry from losing focus when the button is tapped.
+The toolbar button uses `onPointerDown: preventDefault` to prevent the focused entry from blurring when the button is tapped.
 
 ---
 

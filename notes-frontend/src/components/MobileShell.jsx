@@ -9,7 +9,7 @@ const TABS = ['files', 'entries', 'ai'];
 const TAB_BAR = [
   { id: 'files',   icon: '≡', label: 'Files'   },
   { id: 'entries', icon: '▤', label: 'Entries' },
-  { id: 'ai',      icon: '✦', label: 'AI'      },
+  { id: 'ai',      icon: '✦', label: 'Agent'   },
 ];
 
 export default function MobileShell({
