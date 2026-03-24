@@ -113,9 +113,40 @@ Both auth-initialization and post-login workspace fetch render `null` (blank scr
 ---
 
 ## Auth
+
+### Email / Password
 Supabase email/password auth with email verification via Brevo SMTP.
 
-Dev bypass: if `VITE_SUPABASE_URL` is not set (Supabase client is null) and `VITE_DEV_BYPASS_AUTH=true`, the frontend sets a fake user and skips auth entirely. The API backend matches with `DEV_DEFAULT_USER_ID` fallback when `ENV=dev` and no Bearer token is present.
+Password requirements (enforced client-side on registration):
+- Minimum 8 characters
+- At least one uppercase letter
+- At least one lowercase letter
+- At least one number
+- At least one special character
+
+A live checklist appears below the password field as the user types, showing each rule as unmet (`·`) or met (`✓`). Submission is blocked until all rules pass. Login is unaffected — no rules applied to the login form.
+
+### GitHub OAuth
+Users can sign in / register with GitHub via `supabase.auth.signInWithOAuth({ provider: 'github' })`. Supabase handles the token exchange — GitHub redirects to the Supabase callback URL, Supabase processes the token and redirects to `VITE_FRONTEND_URL`, where `onAuthStateChange` in `AuthContext` picks up the session automatically. No extra callback handling needed in the frontend.
+
+The "Continue with GitHub" button appears on both the login and register views, below the email/password form separated by an "or" divider.
+
+### Dev bypass
+If `VITE_SUPABASE_URL` is not set (Supabase client is null) and `VITE_DEV_BYPASS_AUTH=true`, the frontend sets a fake user and skips auth entirely. The API backend matches with `DEV_DEFAULT_USER_ID` fallback when `ENV=dev` and no Bearer token is present.
+
+---
+
+## User Account Deletion
+
+When a user is deleted from `auth.users` (via Supabase dashboard or future self-delete flow), all their app data is automatically removed via cascading foreign keys added in migration `007_user_cascade_delete.sql`:
+
+```
+auth.users DELETE → workspaces DELETE CASCADE → notes DELETE CASCADE → entry_raw DELETE CASCADE
+```
+
+Before this migration, `workspaces.user_id` and `notes.user_id` were plain UUID columns with no FK to `auth.users`. Deleting an auth user left all their data orphaned — publicly shared note URLs remained accessible indefinitely.
+
+The migration also cleans up any orphaned rows from previously deleted accounts before adding the constraints.
 
 ---
 

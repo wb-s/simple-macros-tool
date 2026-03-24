@@ -49,6 +49,15 @@ export function AuthProvider({ children }) {
     if (error) throw error;
   }
 
+  async function signInWithGitHub() {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'github',
+      options: { redirectTo: import.meta.env.VITE_FRONTEND_URL ?? window.location.origin },
+    });
+    if (error) throw error;
+  }
+
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -56,7 +65,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, session, getToken, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, session, getToken, signIn, signUp, signInWithGitHub, signOut }}>
       {children}
     </AuthContext.Provider>
   );
