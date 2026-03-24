@@ -259,6 +259,16 @@
   white-space: nowrap;
   flex: 1;
   min-width: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.footer-email:hover {
+  color: #6b7280;
 }
 
 .footer-signout-btn {

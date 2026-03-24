@@ -20,6 +20,7 @@ export default function LeftPanel({
   onSignOut,
   onDeleteAccount,
 }) {
+  const [emailExpanded, setEmailExpanded] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -101,14 +102,22 @@ export default function LeftPanel({
             </div>
           ) : (
             <>
-              <span className="footer-email" title={userEmail}>{userEmail}</span>
               <button
-                className="footer-delete-btn"
-                onClick={() => setConfirmingDelete(true)}
-                title="Delete account"
+                className="footer-email"
+                title={userEmail}
+                onClick={() => setEmailExpanded((v) => !v)}
               >
-                Delete account
+                {userEmail}
               </button>
+              {emailExpanded && (
+                <button
+                  className="footer-delete-btn"
+                  onClick={() => setConfirmingDelete(true)}
+                  title="Delete account"
+                >
+                  Delete account
+                </button>
+              )}
               <button className="footer-signout-btn" onClick={onSignOut} title="Sign out">
                 Sign out
               </button>
