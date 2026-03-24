@@ -72,7 +72,7 @@ Paste is intercepted on all entries (`onPaste` handler, `e.preventDefault()`). P
 
 **Why:** Browsers paste HTML by default into `contentEditable` elements. When copying from apps like macOS Notes, the HTML contains `<p>` or `<div>` tags with CSS margins, creating visual blank lines between each pasted line. By intercepting paste and inserting plain text via React state, the DOM stays as a plain text node and `white-space: pre-wrap` renders newlines correctly.
 
-Pasted text is inserted at the cursor position, replacing any selection. Cursor is restored after the paste via `pendingFocus`.
+If text is selected when pasting, the selection is replaced. `getSelectionOffsets(el)` returns both `start` and `end` character offsets of the current selection; pasted content replaces `text.slice(start, end)`. Cursor is restored after paste via `pendingFocus`.
 
 ---
 
@@ -90,10 +90,25 @@ Invalid entries are shown with a red wavy underline. Errors are displayed as a t
 
 ---
 
+## Workspace Delete Confirmation
+
+Deleting a workspace requires an inline confirmation to prevent accidental taps (especially on mobile where the × button is close to the + new file button). Tapping × replaces the action buttons with `Delete?  [Cancel]  [Delete]` inline in the workspace row. Mouse-leaving the row also dismisses the confirmation. No modal or overlay — state is local to `WorkspaceItem`.
+
+---
+
 ## Sharing
 Per-note toggle (public / private). When public, a `share_token` UUID is generated and a read-only public URL is available. When made private, the share token is rotated server-side so previously shared links become invalid immediately.
 
 Share controls (toggle + copy link button) live in the Editor header, visible only when a note is open.
+
+### Public page footer
+Shared note pages show a `by ©undergroundstudios.io` footer link pointing to `VITE_FRONTEND_URL` (falls back to `/`).
+
+---
+
+## Loading States
+
+Both auth-initialization and post-login workspace fetch render `null` (blank screen) rather than a "Loading…" text. The same applies to the public shared note page while the note is being fetched. Blank is preferred over visible text to avoid a flash of unstyled content on load.
 
 ---
 
