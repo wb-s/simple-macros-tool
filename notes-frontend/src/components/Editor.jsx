@@ -279,12 +279,12 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       .replace(/\r\n/g, '\n')
       .replace(/\r/g, '\n');
 
-    const offset = getCursorOffset(el);
+    const { start, end } = getSelectionOffsets(el);
     const currentText = lines[index].text;
-    const newText = currentText.slice(0, offset) + plain + currentText.slice(offset);
+    const newText = currentText.slice(0, start) + plain + currentText.slice(end);
 
     setLines((prev) => prev.map((l, i) => (i === index ? { ...l, text: newText } : l)));
-    pendingFocus.current = { index, offset: offset + plain.length };
+    pendingFocus.current = { index, offset: start + plain.length };
   }, [lines]);
 
   // ── Share toggle ─────────────────────────────────────────────────────────
@@ -394,4 +394,25 @@ function getCursorOffset(el) {
 function isSelectionCollapsed() {
   const sel = window.getSelection();
   return !sel || sel.isCollapsed;
+}
+
+function getSelectionOffsets(el) {
+  const sel = window.getSelection();
+  if (!sel?.rangeCount) return { start: 0, end: 0 };
+  const range = sel.getRangeAt(0);
+  try {
+    const preStart = document.createRange();
+    preStart.setStart(el, 0);
+    preStart.setEnd(range.startContainer, range.startOffset);
+    const start = preStart.toString().length;
+
+    const preEnd = document.createRange();
+    preEnd.setStart(el, 0);
+    preEnd.setEnd(range.endContainer, range.endOffset);
+    const end = preEnd.toString().length;
+
+    return { start, end };
+  } catch {
+    return { start: 0, end: 0 };
+  }
 }
