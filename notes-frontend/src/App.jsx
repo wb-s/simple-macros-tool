@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'; // useEffect u
 import LeftPanel from './components/LeftPanel.jsx';
 import Editor from './components/Editor.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
+import MobileShell from './components/MobileShell.jsx';
 import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AuthPage from './auth/AuthPage.jsx';
@@ -26,6 +27,17 @@ export default function App() {
   const [validationSpec, setValidationSpec] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia('(max-width: 768px)').matches
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const handler = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
   // Always-fresh refs so debounced callbacks avoid stale closures
   const workspacesRef = useRef(workspaces);
   workspacesRef.current = workspaces;
@@ -41,7 +53,7 @@ export default function App() {
   // ── Waiting for auth to initialize ───────────────────────────────────────
   // user === undefined means Supabase hasn't resolved the initial session yet
   if (user === undefined) {
-    return <div className="app app--loading">Loading…</div>;
+    return null;
   }
 
   // ── Not logged in → show auth page ───────────────────────────────────────
@@ -70,6 +82,7 @@ export default function App() {
     workspacesRef={workspacesRef}
     noteDataRef={noteDataRef}
     saveTimerRef={saveTimerRef}
+    isMobile={isMobile}
   />;
 }
 
@@ -83,6 +96,7 @@ function AppShell({
   noteData, setNoteData,
   validationSpec, setValidationSpec,
   loading, setLoading,
+  isMobile,
   workspacesRef, noteDataRef, saveTimerRef,
 }) {
   // ── Initial load ─────────────────────────────────────────────────────────
@@ -352,7 +366,34 @@ function AppShell({
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (loading) {
-    return <div className="app app--loading">Loading…</div>;
+    return null;
+  }
+
+  if (isMobile) {
+    return (
+      <MobileShell
+        panelTitle={panelTitle}
+        onRenamePanelTitle={renamePanelTitle}
+        workspaces={workspaces}
+        activeFileId={activeFileId}
+        activeWorkspaceId={activeWorkspaceId}
+        onCreateWorkspace={createWorkspace}
+        onCreateFile={createFile}
+        onSelectFile={selectFile}
+        onRenameWorkspace={renameWorkspace}
+        onRenameFile={renameFile}
+        onDeleteWorkspace={deleteWorkspace}
+        onDeleteFile={deleteFile}
+        onToggleWorkspace={toggleWorkspaceExpanded}
+        activeFile={activeFile}
+        onSave={saveFile}
+        onShareChange={handleShareChange}
+        onRename={(name) => renameFile(activeFileId, name)}
+        validationSpec={validationSpec}
+        user={user}
+        onSignOut={signOut}
+      />
+    );
   }
 
   return (

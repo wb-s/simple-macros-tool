@@ -20,7 +20,7 @@ function localPrecheck(text, maxLength) {
   return [];
 }
 
-export default function Editor({ file, onSave, onRename, onShareChange, validationSpec }) {
+export default function Editor({ file, onSave, onRename, onShareChange, validationSpec, isMobile }) {
   const [lines, setLines] = useState([]);
   const [shareCopied, setShareCopied] = useState(false);
   // { [lineId]: { valid: bool, errors: [] } }
@@ -29,6 +29,8 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
   const lineRefs = useRef([]);
   const pendingFocus = useRef(null);
   const skipNextSave = useRef(false);
+  const focusedIndexRef = useRef(null);
+  const lastEnterRef = useRef(null); // { time, index, insertedAt }
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const validationSpecRef = useRef(validationSpec);
@@ -82,6 +84,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     const t = setTimeout(runServerValidate, 50);
     return () => clearTimeout(t);
   }, [file?.id, runServerValidate]);
+
 
   // ── Load lines when file changes ────────────────────────────────────────
   useEffect(() => {
@@ -153,6 +156,15 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     } catch { /* ignore */ }
   }, []);
 
+  const insertEntryAbove = useCallback((index) => {
+    setLines((prev) => {
+      const next = [...prev];
+      next.splice(index, 0, makeLine(''));
+      return next;
+    });
+    pendingFocus.current = { index, offset: 0 };
+  }, []);
+
   // ── Keyboard handler ─────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
     (e, index) => {
@@ -161,24 +173,39 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       // ── Shift+Enter: create a fresh blank entry above, leave current intact ──
       if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault();
-        setLines((prev) => {
-          const next = [...prev];
-          next.splice(index, 0, makeLine(''));
-          return next;
-        });
-        pendingFocus.current = { index: index, offset: 0 };
+        lastEnterRef.current = null;
+        insertEntryAbove(index);
       }
 
-      // ── Enter: insert a newline within the current entry ─────────────────────
+      // ── Enter: single tap inserts newline; double-tap on mobile creates new entry ─
       else if (e.key === 'Enter') {
         e.preventDefault();
-        const offset = getCursorOffset(el);
-        const text = lines[index].text;
-        const newText = text.slice(0, offset) + '\n' + text.slice(offset);
-        setLines((prev) =>
-          prev.map((l, i) => (i === index ? { ...l, text: newText } : l))
-        );
-        pendingFocus.current = { index, offset: offset + 1 };
+        const now = Date.now();
+        const last = lastEnterRef.current;
+        if (isMobile && last && last.index === index && now - last.time < 350) {
+          // Double-tap: undo the \n from first tap, then create new entry above
+          lastEnterRef.current = null;
+          setLines((prev) => {
+            const next = [...prev];
+            const t = next[index].text;
+            next[index] = {
+              ...next[index],
+              text: t.slice(0, last.insertedAt) + t.slice(last.insertedAt + 1),
+            };
+            return next;
+          });
+          insertEntryAbove(index);
+        } else {
+          // Single tap: insert newline
+          const offset = getCursorOffset(el);
+          const text = lines[index].text;
+          const newText = text.slice(0, offset) + '\n' + text.slice(offset);
+          setLines((prev) =>
+            prev.map((l, i) => (i === index ? { ...l, text: newText } : l))
+          );
+          pendingFocus.current = { index, offset: offset + 1 };
+          lastEnterRef.current = { time: now, index, insertedAt: offset };
+        }
       }
 
       // ── Backspace at start of entry: merge up into previous entry ──────────
@@ -216,7 +243,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       }
 
     },
-    [lines, focusEntry]
+    [lines, focusEntry, insertEntryAbove]
   );
 
   const handleInput = useCallback((index, text) => {
@@ -229,11 +256,36 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     serverValidateTimerRef.current = setTimeout(runServerValidate, 3500);
   }, [runLocalCheck, runServerValidate]);
 
+  const handleFocus = useCallback((index) => {
+    focusedIndexRef.current = index;
+  }, []);
+
+  const handleBlur = useCallback(() => {
+    focusedIndexRef.current = null;
+  }, []);
+
   const handleToggleCollapse = useCallback((index) => {
     setLines((prev) =>
       prev.map((l, i) => (i === index ? { ...l, collapsed: !l.collapsed } : l))
     );
   }, []);
+
+  const handlePaste = useCallback((e, index) => {
+    e.preventDefault();
+    const el = lineRefs.current[index];
+    if (!el) return;
+
+    const plain = (e.clipboardData.getData('text/plain') || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n');
+
+    const { start, end } = getSelectionOffsets(el);
+    const currentText = lines[index].text;
+    const newText = currentText.slice(0, start) + plain + currentText.slice(end);
+
+    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, text: newText } : l)));
+    pendingFocus.current = { index, offset: start + plain.length };
+  }, [lines]);
 
   // ── Share toggle ─────────────────────────────────────────────────────────
   const handleShareToggle = useCallback(async () => {
@@ -314,10 +366,12 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
             onToggleCollapse={() => handleToggleCollapse(index)}
             onInput={handleInput}
             onKeyDown={(e) => handleKeyDown(e, index)}
+            onPaste={(e) => handlePaste(e, index)}
+            onFocus={() => handleFocus(index)}
+            onBlur={handleBlur}
           />
         ))}
       </div>
-
 
     </div>
   );
@@ -340,4 +394,25 @@ function getCursorOffset(el) {
 function isSelectionCollapsed() {
   const sel = window.getSelection();
   return !sel || sel.isCollapsed;
+}
+
+function getSelectionOffsets(el) {
+  const sel = window.getSelection();
+  if (!sel?.rangeCount) return { start: 0, end: 0 };
+  const range = sel.getRangeAt(0);
+  try {
+    const preStart = document.createRange();
+    preStart.setStart(el, 0);
+    preStart.setEnd(range.startContainer, range.startOffset);
+    const start = preStart.toString().length;
+
+    const preEnd = document.createRange();
+    preEnd.setStart(el, 0);
+    preEnd.setEnd(range.endContainer, range.endOffset);
+    const end = preEnd.toString().length;
+
+    return { start, end };
+  } catch {
+    return { start: 0, end: 0 };
+  }
 }

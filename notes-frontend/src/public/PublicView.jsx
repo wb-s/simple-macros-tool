@@ -34,7 +34,7 @@ export default function PublicView({ shareToken }) {
   }
 
   if (!note) {
-    return <div className="pv-loading">Loading…</div>;
+    return null;
   }
 
   return (
@@ -70,6 +70,15 @@ export default function PublicView({ shareToken }) {
           );
         })}
       </div>
+
+      <footer className="pv-footer">
+        <a
+          className="pv-footer-link"
+          href={import.meta.env.VITE_FRONTEND_URL ?? '/'}
+        >
+          by ©undergroundstudios.io
+        </a>
+      </footer>
     </div>
   );
 }
