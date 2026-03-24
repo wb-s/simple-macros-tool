@@ -16,7 +16,7 @@ async def health_check():
             await conn.fetchval("SELECT 1")
     except Exception as exc:
         status["status"] = "degraded"
-        status["db"] = f"error: {exc}"
+        status["db"] = "error"
 
     # Check Redis (soft dependency)
     redis = get_redis()
@@ -26,6 +26,6 @@ async def health_check():
         try:
             await redis.ping()
         except Exception as exc:
-            status["redis"] = f"error: {exc}"
+            status["redis"] = "error"
 
     return status
