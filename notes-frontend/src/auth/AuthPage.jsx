@@ -2,6 +2,18 @@ import { useState } from 'react';
 import { useAuth } from './AuthContext.jsx';
 import './AuthPage.css';
 
+const PASSWORD_RULES = [
+  { id: 'length',    label: 'At least 8 characters',       test: (p) => p.length >= 8 },
+  { id: 'upper',     label: 'One uppercase letter',         test: (p) => /[A-Z]/.test(p) },
+  { id: 'lower',     label: 'One lowercase letter',         test: (p) => /[a-z]/.test(p) },
+  { id: 'number',    label: 'One number',                   test: (p) => /[0-9]/.test(p) },
+  { id: 'special',   label: 'One special character',        test: (p) => /[^A-Za-z0-9]/.test(p) },
+];
+
+function validatePassword(password) {
+  return PASSWORD_RULES.every((r) => r.test(password));
+}
+
 export default function AuthPage() {
   const { signIn, signUp, signInWithGitHub } = useAuth();
   const [mode, setMode] = useState('login'); // 'login' | 'register'
@@ -14,6 +26,10 @@ export default function AuthPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError(null);
+    if (mode === 'register' && !validatePassword(password)) {
+      setError('Password does not meet the requirements below.');
+      return;
+    }
     setLoading(true);
     try {
       if (mode === 'login') {
@@ -81,10 +97,22 @@ export default function AuthPage() {
             type="password"
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             required
-            minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+
+          {mode === 'register' && password.length > 0 && (
+            <ul className="auth-password-rules">
+              {PASSWORD_RULES.map((rule) => (
+                <li
+                  key={rule.id}
+                  className={`auth-password-rule${rule.test(password) ? ' auth-password-rule--met' : ''}`}
+                >
+                  {rule.test(password) ? '✓' : '·'} {rule.label}
+                </li>
+              ))}
+            </ul>
+          )}
 
           {error && <p className="auth-error">{error}</p>}
 
