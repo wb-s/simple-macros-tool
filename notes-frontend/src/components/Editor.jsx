@@ -32,6 +32,8 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
   const pendingFocus = useRef(null);
   const skipNextSave = useRef(false);
   const focusedIndexRef = useRef(null);
+  const lastEnterRef = useRef(null); // { time, index, insertedAt }
+  const fullHeightRef = useRef(document.documentElement.clientHeight);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const validationSpecRef = useRef(validationSpec);
@@ -92,9 +94,12 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
     const vv = window.visualViewport;
     if (!vv) return;
     const update = () => {
-      // document.documentElement.clientHeight is stable on iOS (unlike window.innerHeight
-      // which changes as Safari's address bar shows/hides)
-      setKeyboardOffset(Math.max(0, document.documentElement.clientHeight - vv.height));
+      // fullHeightRef captured at mount (before keyboard open) gives a stable reference
+      // height. document.documentElement.clientHeight can shrink on some iOS versions
+      // as Safari chrome shows/hides, so we take the max of both for reliability.
+      const stableHeight = Math.max(fullHeightRef.current, document.documentElement.clientHeight);
+      fullHeightRef.current = stableHeight;
+      setKeyboardOffset(Math.max(0, stableHeight - vv.height));
     };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
@@ -191,19 +196,39 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
       // ── Shift+Enter: create a fresh blank entry above, leave current intact ──
       if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault();
+        lastEnterRef.current = null;
         insertEntryAbove(index);
       }
 
-      // ── Enter: insert a newline within the current entry ─────────────────────
+      // ── Enter: single tap inserts newline; double-tap on mobile creates new entry ─
       else if (e.key === 'Enter') {
         e.preventDefault();
-        const offset = getCursorOffset(el);
-        const text = lines[index].text;
-        const newText = text.slice(0, offset) + '\n' + text.slice(offset);
-        setLines((prev) =>
-          prev.map((l, i) => (i === index ? { ...l, text: newText } : l))
-        );
-        pendingFocus.current = { index, offset: offset + 1 };
+        const now = Date.now();
+        const last = lastEnterRef.current;
+        if (isMobile && last && last.index === index && now - last.time < 350) {
+          // Double-tap: undo the \n from first tap, then create new entry above
+          lastEnterRef.current = null;
+          setLines((prev) => {
+            const next = [...prev];
+            const t = next[index].text;
+            next[index] = {
+              ...next[index],
+              text: t.slice(0, last.insertedAt) + t.slice(last.insertedAt + 1),
+            };
+            return next;
+          });
+          insertEntryAbove(index);
+        } else {
+          // Single tap: insert newline
+          const offset = getCursorOffset(el);
+          const text = lines[index].text;
+          const newText = text.slice(0, offset) + '\n' + text.slice(offset);
+          setLines((prev) =>
+            prev.map((l, i) => (i === index ? { ...l, text: newText } : l))
+          );
+          pendingFocus.current = { index, offset: offset + 1 };
+          lastEnterRef.current = { time: now, index, insertedAt: offset };
+        }
       }
 
       // ── Backspace at start of entry: merge up into previous entry ──────────
