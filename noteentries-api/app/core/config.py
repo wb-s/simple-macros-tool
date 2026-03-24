@@ -12,12 +12,15 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: List[str] = []
     DEV_DEFAULT_USER_ID: str = "00000000-0000-0000-0000-000000000001"
     SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
 
     @model_validator(mode="after")
     def check_prod_requirements(self) -> "Settings":
         if self.ENV == "prod":
             if not self.SUPABASE_URL:
                 raise ValueError("SUPABASE_URL must be set in prod")
+            if not self.SUPABASE_SERVICE_ROLE_KEY:
+                raise ValueError("SUPABASE_SERVICE_ROLE_KEY must be set in prod")
             if not self.ALLOWED_ORIGINS:
                 raise ValueError("ALLOWED_ORIGINS must be set in prod")
         return self

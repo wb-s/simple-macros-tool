@@ -18,7 +18,24 @@ export default function LeftPanel({
   onToggleWorkspace,
   userEmail,
   onSignOut,
+  onDeleteAccount,
 }) {
+  const [emailExpanded, setEmailExpanded] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDeleteAccount();
+    } catch (err) {
+      setDeleteError('Failed to delete account. Please try again.');
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="left-panel">
       <div className="left-panel-header">
@@ -62,10 +79,50 @@ export default function LeftPanel({
 
       {userEmail && (
         <div className="left-panel-footer">
-          <span className="footer-email" title={userEmail}>{userEmail}</span>
-          <button className="footer-signout-btn" onClick={onSignOut} title="Sign out">
-            Sign out
-          </button>
+          {confirmingDelete ? (
+            <div className="footer-confirm-delete">
+              <span className="footer-confirm-label">Delete account and all data?</span>
+              {deleteError && <span className="footer-confirm-error">{deleteError}</span>}
+              <div className="footer-confirm-actions">
+                <button
+                  className="footer-confirm-btn footer-confirm-btn--cancel"
+                  onClick={() => { setConfirmingDelete(false); setDeleteError(null); }}
+                  disabled={deleting}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="footer-confirm-btn footer-confirm-btn--delete"
+                  onClick={handleDeleteAccount}
+                  disabled={deleting}
+                >
+                  {deleting ? 'Deleting…' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <button
+                className="footer-email"
+                title={userEmail}
+                onClick={() => setEmailExpanded((v) => !v)}
+              >
+                {userEmail}
+              </button>
+              {emailExpanded && (
+                <button
+                  className="footer-delete-btn"
+                  onClick={() => setConfirmingDelete(true)}
+                  title="Delete account"
+                >
+                  Delete account
+                </button>
+              )}
+              <button className="footer-signout-btn" onClick={onSignOut} title="Sign out">
+                Sign out
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

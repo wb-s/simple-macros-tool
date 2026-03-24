@@ -15,7 +15,7 @@ const makeLine = (text = '') => ({
 });
 
 export default function App() {
-  const { user, session, signOut } = useAuth();
+  const { user, session, signOut, deleteAccount } = useAuth();
 
   const [workspaces, setWorkspaces] = useState([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(null);
@@ -64,6 +64,7 @@ export default function App() {
   return <AppShell
     user={user}
     signOut={signOut}
+    deleteAccount={deleteAccount}
     workspaces={workspaces}
     setWorkspaces={setWorkspaces}
     activeWorkspaceId={activeWorkspaceId}
@@ -88,7 +89,7 @@ export default function App() {
 
 // Separated so hooks don't violate rules-of-hooks with early returns above
 function AppShell({
-  user, signOut,
+  user, signOut, deleteAccount,
   workspaces, setWorkspaces,
   activeWorkspaceId, setActiveWorkspaceId,
   activeFileId, setActiveFileId,
@@ -392,9 +393,11 @@ function AppShell({
         validationSpec={validationSpec}
         user={user}
         onSignOut={signOut}
+        onDeleteAccount={deleteAccount}
       />
     );
   }
+
 
   return (
     <div className="app">
@@ -414,6 +417,7 @@ function AppShell({
         onToggleWorkspace={toggleWorkspaceExpanded}
         userEmail={user.email}
         onSignOut={signOut}
+        onDeleteAccount={deleteAccount}
       />
       <div className="panel-divider" />
       <Editor

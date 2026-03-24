@@ -5,6 +5,7 @@ html:has(.pv-shell),
 body:has(.pv-shell) {
   overflow: auto;
   height: auto;
+  background: #ffffff;
 }
 
 .pv-shell {

@@ -51,6 +51,23 @@ The validation endpoint was fully public — no auth, no rate limit. Added `Depe
 
 ---
 
+## Phase 3 — Security Review (2026-03-24)
+
+### 9. Missing `datetime` import in `workspaces/service.py`
+**File:** `app/workspaces/service.py`
+
+`_provision_new_user` called `datetime.now()` without importing `datetime`, which would raise a `NameError` at runtime. Fixed by adding `from datetime import datetime`. Note: this code path is effectively dead since migration `006_users.sql` handles new user provisioning via a Postgres trigger — but the import was added for correctness.
+
+### 10. Health endpoint no longer leaks infrastructure details
+**File:** `app/api/health.py`
+
+When the database or Redis connection failed, the raw exception message was returned in the HTTP response (e.g. `"db": "error: connection refused to db.xxx.supabase.co:5432"`). This exposed internal hostnames, ports, and service topology. Changed to return a generic `"error"` string. Full exception details remain visible in Railway logs via the existing structured logger.
+
+### 11. CSP headers — deferred, not applicable to API
+No `Content-Security-Policy` header is set in `SecurityHeadersMiddleware`. This is intentional — CSP is enforced by browsers only when rendering HTML documents. The API exclusively returns JSON, so CSP on API responses has no effect. If CSP is needed, it belongs on the frontend's static file host (configured at the Railway / Vite level), not in FastAPI.
+
+---
+
 ## Phase 2 — Production Hardening (pending)
 
 See open items in production readiness review:
