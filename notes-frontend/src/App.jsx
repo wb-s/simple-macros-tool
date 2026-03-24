@@ -53,7 +53,7 @@ export default function App() {
   // ── Waiting for auth to initialize ───────────────────────────────────────
   // user === undefined means Supabase hasn't resolved the initial session yet
   if (user === undefined) {
-    return <div className="app app--loading">Loading…</div>;
+    return null;
   }
 
   // ── Not logged in → show auth page ───────────────────────────────────────
@@ -366,7 +366,7 @@ function AppShell({
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (loading) {
-    return <div className="app app--loading">Loading…</div>;
+    return null;
   }
 
   if (isMobile) {
