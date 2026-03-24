@@ -34,7 +34,7 @@ export default function PublicView({ shareToken }) {
   }
 
   if (!note) {
-    return <div className="pv-loading">Loading…</div>;
+    return null;
   }
 
   return (
