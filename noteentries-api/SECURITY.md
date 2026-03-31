@@ -68,6 +68,15 @@ No `Content-Security-Policy` header is set in `SecurityHeadersMiddleware`. This 
 
 ---
 
+### 12. Row Level Security enabled on all user-data tables
+**Migration:** `app/db/migrations/008_rls.sql`
+
+RLS enabled on `workspaces`, `notes`, `entry_raw`, `entry_parsed`, and `user_settings`. Each table has a policy scoping access to `auth.uid() = user_id`. `entry_parsed` has no `user_id` column — its policy scopes via a subquery through `entry_raw`.
+
+The backend API uses the Supabase service role which bypasses RLS, so no existing API behavior is affected. RLS protects the Supabase-side surface: dashboard table viewer, SQL Editor queries run as `anon`/`authenticated`, and any future realtime or PostgREST usage. Supabase superuser and service role retain full unrestricted access.
+
+---
+
 ## Phase 2 — Production Hardening (pending)
 
 See open items in production readiness review:
