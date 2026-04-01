@@ -7,6 +7,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(undefined); // undefined = loading, null = not logged in
   const [session, setSession] = useState(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -26,9 +27,10 @@ export function AuthProvider({ children }) {
     });
 
     // Subscribe to auth state changes (login, logout, token refresh)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
     });
 
     return () => subscription.unsubscribe();
@@ -59,6 +61,21 @@ export function AuthProvider({ children }) {
     if (error) throw error;
   }
 
+  async function updatePassword(newPassword) {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    setRecoveryMode(false);
+  }
+
+  async function resetPassword(email) {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${import.meta.env.VITE_FRONTEND_URL ?? window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
+  }
+
   async function deleteAccount() {
     await api.deleteAccount();
     // Sign out locally to clear the JWT from memory and localStorage.
@@ -74,7 +91,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, session, getToken, signIn, signUp, signInWithGitHub, deleteAccount, signOut }}>
+    <AuthContext.Provider value={{ user, session, recoveryMode, getToken, signIn, signUp, signInWithGitHub, resetPassword, updatePassword, deleteAccount, signOut }}>
       {children}
     </AuthContext.Provider>
   );

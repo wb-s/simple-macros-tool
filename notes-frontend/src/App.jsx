@@ -6,6 +6,7 @@ import MobileShell from './components/MobileShell.jsx';
 import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AuthPage from './auth/AuthPage.jsx';
+import ResetPasswordPage from './auth/ResetPasswordPage.jsx';
 import './App.css';
 
 const makeLine = (text = '') => ({
@@ -49,6 +50,11 @@ export default function App() {
   // Set synchronously during render (not in useEffect) so the token is always
   // available before any child component effects fire their API calls.
   setAuthToken(session?.access_token ?? null);
+
+  // ── Password reset route ─────────────────────────────────────────────────
+  if (window.location.pathname === '/reset-password') {
+    return <ResetPasswordPage />;
+  }
 
   // ── Waiting for auth to initialize ───────────────────────────────────────
   // user === undefined means Supabase hasn't resolved the initial session yet

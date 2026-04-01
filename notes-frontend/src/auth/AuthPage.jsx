@@ -15,13 +15,14 @@ function validatePassword(password) {
 }
 
 export default function AuthPage() {
-  const { signIn, signUp, signInWithGitHub } = useAuth();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const { signIn, signUp, signInWithGitHub, resetPassword } = useAuth();
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -35,9 +36,12 @@ export default function AuthPage() {
       if (mode === 'login') {
         await signIn(email, password);
         // AuthContext updates user state — App re-renders automatically
-      } else {
+      } else if (mode === 'register') {
         await signUp(email, password);
         setRegistered(true);
+      } else {
+        await resetPassword(email);
+        setResetSent(true);
       }
     } catch (err) {
       setError(err.message ?? 'Something went wrong');
@@ -50,6 +54,36 @@ export default function AuthPage() {
     setMode((m) => (m === 'login' ? 'register' : 'login'));
     setError(null);
     setRegistered(false);
+    setResetSent(false);
+  }
+
+  function goToReset() {
+    setMode('reset');
+    setError(null);
+    setResetSent(false);
+  }
+
+  function goToLogin() {
+    setMode('login');
+    setError(null);
+    setResetSent(false);
+  }
+
+  if (resetSent) {
+    return (
+      <div className="auth-backdrop">
+        <div className="auth-card">
+          <h1 className="auth-title">Check your email</h1>
+          <p className="auth-confirm-msg">
+            We sent a password reset link to <strong>{email}</strong>. Click it to set a new
+            password.
+          </p>
+          <button className="auth-toggle-btn" onClick={goToLogin}>
+            Back to log in
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (registered) {
@@ -64,6 +98,39 @@ export default function AuthPage() {
           <button className="auth-toggle-btn" onClick={toggleMode}>
             Back to log in
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'reset') {
+    return (
+      <div className="auth-backdrop">
+        <div className="auth-card">
+          <h1 className="auth-title">Reset your password</h1>
+          <form className="auth-form" onSubmit={handleSubmit}>
+            <label className="auth-label" htmlFor="auth-email">
+              Email
+            </label>
+            <input
+              id="auth-email"
+              className="auth-input"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            {error && <p className="auth-error">{error}</p>}
+            <button className="auth-submit-btn" type="submit" disabled={loading}>
+              {loading ? 'Please wait…' : 'Send reset link'}
+            </button>
+          </form>
+          <p className="auth-switch">
+            <button className="auth-toggle-btn" onClick={goToLogin}>
+              Back to log in
+            </button>
+          </p>
         </div>
       </div>
     );
@@ -120,6 +187,14 @@ export default function AuthPage() {
             {loading ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
           </button>
         </form>
+
+        {mode === 'login' && (
+          <p className="auth-switch">
+            <button className="auth-toggle-btn" onClick={goToReset}>
+              Reset your password
+            </button>
+          </p>
+        )}
 
         <div className="auth-divider"><span>or</span></div>
 
