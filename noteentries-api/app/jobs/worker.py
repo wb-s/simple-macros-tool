@@ -97,12 +97,21 @@ async def shutdown(ctx: dict) -> None:
     logger.info("Worker DB pool closed")
 
 
+def _redis_settings() -> RedisSettings:
+    s = RedisSettings.from_dsn(settings.REDIS_URL)
+    s.conn_timeout = 10
+    s.conn_retries = 10
+    s.conn_retry_delay = 2
+    return s
+
+
 class WorkerSettings:
     functions = [parse_entry]
     on_startup = startup
     on_shutdown = shutdown
-    redis_settings = RedisSettings.from_dsn(settings.REDIS_URL)
+    redis_settings = _redis_settings()
     max_jobs = 10
     job_timeout = 30
     max_tries = 3
     retry_on_exception = True
+    health_check_interval = 30

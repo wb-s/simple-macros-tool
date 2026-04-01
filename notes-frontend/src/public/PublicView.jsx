@@ -76,7 +76,7 @@ export default function PublicView({ shareToken }) {
           className="pv-footer-link"
           href={import.meta.env.VITE_FRONTEND_URL ?? '/'}
         >
-          by ©undergroundstudios.io
+          by ©undergroundstudios.io 2026
         </a>
       </footer>
     </div>

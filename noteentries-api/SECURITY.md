@@ -68,6 +68,15 @@ No `Content-Security-Policy` header is set in `SecurityHeadersMiddleware`. This 
 
 ---
 
+### 12. Row Level Security enabled on all user-data tables
+**Migration:** `app/db/migrations/008_rls.sql`
+
+RLS enabled on `workspaces`, `notes`, `entry_raw`, `entry_parsed`, and `user_settings`. Each table has a policy scoping access to `auth.uid() = user_id`. `entry_parsed` has no `user_id` column — its policy scopes via a subquery through `entry_raw`.
+
+The backend API uses the Supabase service role which bypasses RLS, so no existing API behavior is affected. RLS protects the Supabase-side surface: dashboard table viewer, SQL Editor queries run as `anon`/`authenticated`, and any future realtime or PostgREST usage. Supabase superuser and service role retain full unrestricted access.
+
+---
+
 ## Phase 2 — Production Hardening (pending)
 
 See open items in production readiness review:
@@ -80,7 +89,7 @@ See open items in production readiness review:
 - [x] JWKS cache invalidation on key miss — `_get_jwks(force=True)` retry added to `verify_jwt` in `app/auth/supabase_jwks.py`; unknown `kid` now triggers one fresh JWKS fetch before returning 401
 - [x] Fix arq worker JSONB encoding bug — `json.dumps()` applied to all JSONB parameters (`tags`, `exercises`, `meal_times`, `general_notes`, `parse_errors`) in `app/jobs/worker.py`; asyncpg requires explicit JSON serialization for list/dict columns
 - [x] Prod config validation — `model_validator` added to `app/core/config.py`; app refuses to start if `ENV=prod` and `SUPABASE_URL` or `ALLOWED_ORIGINS` are missing
-- [ ] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
+- [x] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
 - [ ] Dependency vulnerability audit (`pip audit`)
 - [ ] Secrets sourced from secrets manager, not `.env` files
 - [x] Request ID / correlation ID logging — `RequestLoggingMiddleware` in `app/core/request_logging.py` generates `X-Request-ID` per request, logs method/path/status/duration; slow requests (>2s) emit WARNING. JSON formatter in `app/core/logging_config.py` used in prod, plain text in dev.
