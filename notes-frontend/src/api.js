@@ -63,7 +63,41 @@ export const api = {
       client_rev: clientRev,
       entries,
     }),
+
+  // AI key management
+  listAiKeys: () => req('GET', '/ai/keys'),
+  storeAiKey: (provider, api_key) => req('POST', '/ai/keys', { provider, api_key }),
+  deleteAiKey: (provider) => req('DELETE', `/ai/keys/${provider}`),
 };
+
+export async function streamChat(message, onChunk, onDone, onError) {
+  const res = await fetch(`${BASE}/ai/chat`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ message }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`chat → ${res.status}: ${text}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop(); // hold incomplete line for next chunk
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      const data = line.slice(6);
+      if (data === '[DONE]') { onDone(); return; }
+      try { onChunk(JSON.parse(data)); } catch {}
+    }
+  }
+  onDone();
+}
 
 export function getPublicNote(shareToken) {
   return fetch(`${BASE}/public/${shareToken}`).then((res) => {

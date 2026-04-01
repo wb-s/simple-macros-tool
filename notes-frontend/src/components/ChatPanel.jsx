@@ -1,37 +1,238 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { api, streamChat } from '../api.js';
 import './ChatPanel.css';
 
 export default function ChatPanel() {
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [keys, setKeys] = useState([]);
+  const [newKey, setNewKey] = useState('');
+  const [savingKey, setSavingKey] = useState(false);
+  const [keyError, setKeyError] = useState('');
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    api.listAiKeys().then(setKeys).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const hasKey = keys.length > 0;
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || streaming) return;
+
+    setInput('');
+    setMessages((prev) => [...prev, { role: 'user', content: text }]);
+    setStreaming(true);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'assistant', content: '', streaming: true, toolCalls: [] },
+    ]);
+
+    try {
+      await streamChat(
+        text,
+        (chunk) => {
+          if (chunk.type === 'text') {
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = { ...next[next.length - 1] };
+              last.content += chunk.content;
+              next[next.length - 1] = last;
+              return next;
+            });
+          } else if (chunk.type === 'tool_call') {
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = { ...next[next.length - 1] };
+              last.toolCalls = [...(last.toolCalls || []), chunk.tool];
+              next[next.length - 1] = last;
+              return next;
+            });
+          } else if (chunk.type === 'error') {
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = { ...next[next.length - 1] };
+              last.content = chunk.content;
+              last.error = true;
+              next[next.length - 1] = last;
+              return next;
+            });
+          }
+        },
+        () => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = { ...next[next.length - 1] };
+            last.streaming = false;
+            next[next.length - 1] = last;
+            return next;
+          });
+          setStreaming(false);
+        },
+        (err) => {
+          console.error('Chat error:', err);
+          setStreaming(false);
+        },
+      );
+    } catch (err) {
+      setMessages((prev) => {
+        const next = [...prev];
+        const last = { ...next[next.length - 1] };
+        last.content = err.message.includes('400')
+          ? 'No API key configured. Add one in settings.'
+          : 'Something went wrong. Please try again.';
+        last.error = true;
+        last.streaming = false;
+        next[next.length - 1] = last;
+        return next;
+      });
+      setStreaming(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  };
+
+  const saveKey = async () => {
+    if (!newKey.trim()) return;
+    setSavingKey(true);
+    setKeyError('');
+    try {
+      const key = await api.storeAiKey('anthropic', newKey.trim());
+      setKeys([key]);
+      setNewKey('');
+    } catch (err) {
+      setKeyError(
+        err.message.includes('Invalid') ? 'Invalid API key.' : 'Could not save key. Try again.',
+      );
+    } finally {
+      setSavingKey(false);
+    }
+  };
+
+  const removeKey = async (provider) => {
+    try {
+      await api.deleteAiKey(provider);
+      setKeys((prev) => prev.filter((k) => k.provider !== provider));
+    } catch (err) {
+      console.error('Failed to remove key:', err);
+    }
+  };
 
   return (
     <div className="chat-panel">
       <div className="chat-header">
         <span className="chat-title">Agent</span>
-        <span className="chat-badge">Coming soon</span>
+        <button
+          className="chat-settings-btn"
+          onClick={() => setShowSettings((s) => !s)}
+          title="API key settings"
+        >
+          ⚙
+        </button>
       </div>
 
-      <div className="chat-body">
-        <div className="chat-placeholder">
-          <div className="chat-placeholder-icon">✦</div>
-          <p className="chat-placeholder-text">
-            Ask the agent anything about your notes, get summaries of workout
-            or meal trends, or request follow-up actions.
+      {showSettings && (
+        <div className="chat-settings">
+          <p className="chat-settings-label">Anthropic API Key</p>
+          {keys
+            .filter((k) => k.provider === 'anthropic')
+            .map((k) => (
+              <div key={k.provider} className="chat-key-row">
+                <span className="chat-key-hint">sk-...{k.key_hint}</span>
+                <button className="chat-key-remove" onClick={() => removeKey(k.provider)}>
+                  Remove
+                </button>
+              </div>
+            ))}
+          <div className="chat-key-input-row">
+            <input
+              className="chat-key-input"
+              type="password"
+              placeholder="sk-ant-..."
+              value={newKey}
+              onChange={(e) => setNewKey(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && saveKey()}
+            />
+            <button
+              className="chat-key-save"
+              onClick={saveKey}
+              disabled={savingKey || !newKey.trim()}
+            >
+              {savingKey ? '...' : 'Save'}
+            </button>
+          </div>
+          {keyError && <p className="chat-key-error">{keyError}</p>}
+          <p className="chat-settings-note">
+            Your key is encrypted at rest and never returned to the browser.
           </p>
         </div>
+      )}
+
+      <div className="chat-body">
+        {messages.length === 0 ? (
+          <div className="chat-placeholder">
+            <div className="chat-placeholder-icon">✦</div>
+            <p className="chat-placeholder-text">
+              Ask the agent anything about your notes, get summaries of workout or meal trends, or
+              request follow-up actions.
+            </p>
+            {!hasKey && (
+              <button className="chat-setup-btn" onClick={() => setShowSettings(true)}>
+                Set up API key →
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="chat-messages">
+            {messages.map((msg, i) => (
+              <div key={i} className={`chat-message chat-message--${msg.role}`}>
+                {msg.toolCalls?.length > 0 && (
+                  <div className="chat-tool-calls">
+                    {msg.toolCalls.map((tool, j) => (
+                      <span key={j} className="chat-tool-call">
+                        Using {tool.replace(/_/g, ' ')}…
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className={`chat-bubble${msg.error ? ' chat-bubble--error' : ''}`}>
+                  {msg.content || (msg.streaming ? <span className="chat-cursor" /> : '')}
+                </div>
+              </div>
+            ))}
+            <div ref={bottomRef} />
+          </div>
+        )}
       </div>
 
       <div className="chat-footer">
         <div className="chat-input-wrap">
           <input
             className="chat-input"
-            placeholder="Ask anything…"
+            placeholder={hasKey ? 'Ask anything…' : 'Add an API key to start…'}
             aria-label="Ask AI assistant"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled
+            onKeyDown={handleKeyDown}
+            disabled={streaming || !hasKey}
           />
-          <button className="chat-send" disabled>
+          <button
+            className="chat-send"
+            onClick={send}
+            disabled={streaming || !input.trim() || !hasKey}
+          >
             ↑
           </button>
         </div>
