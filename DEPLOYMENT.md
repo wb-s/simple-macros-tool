@@ -24,17 +24,20 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    ```
    Or paste each file into **Supabase dashboard → SQL Editor** and run.
 
-4. Run migrations **006, 007, and 008 in Supabase SQL Editor only** — these reference `auth.users` or use Supabase-specific functions only accessible from within Supabase (not via external `psql`):
+4. Run migrations **006, 007, 008, and 009 in Supabase SQL Editor only** — these reference `auth.users` or use Supabase-specific functions only accessible from within Supabase (not via external `psql`):
    - Open **Supabase dashboard → SQL Editor**
    - Paste and run `noteentries-api/app/db/migrations/006_users.sql`
    - Paste and run `noteentries-api/app/db/migrations/007_user_cascade_delete.sql`
    - Paste and run `noteentries-api/app/db/migrations/008_rls.sql`
+   - Paste and run `noteentries-api/app/db/migrations/009_user_ai_keys.sql`
 
    **006** creates a trigger that provisions default workspaces ("Meals", "Workouts") and a note named for the current month/year for every new organic signup. Skipped for bulk-imported users with `raw_app_meta_data: {"skip_provisioning": true}`.
 
    **007** adds cascading foreign keys from `workspaces` and `notes` to `auth.users`, so deleting a user automatically wipes all their data. Also cleans up any orphaned rows from previously deleted accounts.
 
    **008** enables Row Level Security on all user-data tables (`workspaces`, `notes`, `entry_raw`, `entry_parsed`, `user_settings`). The backend API uses the service role which bypasses RLS — no API behavior changes. RLS protects the Supabase dashboard, SQL Editor, and any future realtime/PostgREST surface. Note: after running this, the Supabase dashboard table viewer will show 0 rows when browsing tables directly — use the SQL Editor with a `user_id` filter to inspect data.
+
+   **009** creates the `user_ai_keys` table for encrypted AI provider key storage, with RLS and cascade delete tied to `auth.users`.
 
 ### 1.2 Configure Auth — Site URL and Redirect URLs
 
@@ -122,6 +125,7 @@ Set these in the Railway dashboard for each service: **service → Variables tab
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (see reference below) |
 | `ALLOWED_ORIGINS` | `["https://<your-frontend>.railway.app"]` |
+| `AI_KEY_ENCRYPTION_SECRET` | Long random string — generate with `openssl rand -hex 32`. Encrypts stored user API keys. **Do not change after users have saved keys** — doing so makes all stored keys unreadable. Back this up alongside your other Railway secrets. |
 
 > **DATABASE_URL note:** Use the **Session Mode pooler** from Supabase (Settings → Database → Connection Pooling → Session mode, port 5432). This is safe with asyncpg's connection pool. Do **not** use Transaction Mode (port 6543) — it conflicts with asyncpg's prepared statements.
 
@@ -137,6 +141,7 @@ Same variables as the API — the worker uses the same config:
 | `REDIS_URL` | `${{Redis.REDIS_URL}}` |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `ALLOWED_ORIGINS` | `["https://<your-frontend>.railway.app"]` |
+| `AI_KEY_ENCRYPTION_SECRET` | Same value as the API service. |
 
 > The worker does not use `ALLOWED_ORIGINS` (it has no HTTP server), but it loads the same `config.py` which enforces the prod validator — so the var must be set or the worker will refuse to start.
 
@@ -187,6 +192,9 @@ No code change required — this was intentionally left at the infrastructure la
 - [ ] Check Railway logs for the worker service — confirm parse jobs complete (`parse_status=ok`)
 - [ ] Confirm `GET /health` returns 200 on the API URL
 - [ ] Go back to Supabase and set **Site URL** + **Redirect URLs** if not done in Phase 1
+- [ ] Click the gear icon in the Agent panel → save an Anthropic API key → confirm `sk-...xxxx` appears
+- [ ] Send a chat message → confirm the response streams in real time
+- [ ] Ask a question about your data (e.g. "What did I eat this week?") → confirm the assistant fetches and cites real entries
 
 ---
 
