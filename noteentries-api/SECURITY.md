@@ -89,7 +89,7 @@ See open items in production readiness review:
 - [x] JWKS cache invalidation on key miss — `_get_jwks(force=True)` retry added to `verify_jwt` in `app/auth/supabase_jwks.py`; unknown `kid` now triggers one fresh JWKS fetch before returning 401
 - [x] Fix arq worker JSONB encoding bug — `json.dumps()` applied to all JSONB parameters (`tags`, `exercises`, `meal_times`, `general_notes`, `parse_errors`) in `app/jobs/worker.py`; asyncpg requires explicit JSON serialization for list/dict columns
 - [x] Prod config validation — `model_validator` added to `app/core/config.py`; app refuses to start if `ENV=prod` and `SUPABASE_URL` or `ALLOWED_ORIGINS` are missing
-- [ ] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
+- [x] App deployed behind HTTPS terminator (nginx / ALB / Cloudflare)
 - [ ] Dependency vulnerability audit (`pip audit`)
 - [ ] Secrets sourced from secrets manager, not `.env` files
 - [x] Request ID / correlation ID logging — `RequestLoggingMiddleware` in `app/core/request_logging.py` generates `X-Request-ID` per request, logs method/path/status/duration; slow requests (>2s) emit WARNING. JSON formatter in `app/core/logging_config.py` used in prod, plain text in dev.
