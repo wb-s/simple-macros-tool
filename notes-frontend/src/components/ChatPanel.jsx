@@ -12,6 +12,7 @@ export default function ChatPanel() {
   const [savingKey, setSavingKey] = useState(false);
   const [keyError, setKeyError] = useState('');
   const bottomRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     api.listAiKeys().then(setKeys).catch(() => {});
@@ -185,7 +186,12 @@ export default function ChatPanel() {
         </div>
       )}
 
-      <div className="chat-body">
+      <div className="chat-body" onClick={() => {
+        const isMobile = window.matchMedia('(max-width: 768px)').matches;
+        if (isMobile) return;
+        if (window.getSelection()?.toString()) return;
+        inputRef.current?.focus();
+      }}>
         {messages.length === 0 ? (
           <div className="chat-placeholder">
             <div className="chat-placeholder-icon">✦</div>
@@ -225,6 +231,7 @@ export default function ChatPanel() {
       <div className="chat-footer">
         <div className="chat-input-wrap">
           <input
+            ref={inputRef}
             className="chat-input"
             placeholder={hasKey ? 'Ask anything…' : 'Add an API key to start…'}
             aria-label="Ask AI assistant"
