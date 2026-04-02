@@ -267,7 +267,7 @@
 /* ── Footer input ────────────────────────────────────────────────────────── */
 .chat-footer {
   padding: 12px 12px 16px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid #9ca3af;
   flex-shrink: 0;
 }
 
@@ -276,9 +276,13 @@
   align-items: center;
   gap: 6px;
   background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #9ca3af;
   border-radius: 8px;
   padding: 6px 6px 6px 12px;
+}
+
+.chat-input-wrap:focus-within {
+  border-color: #6b7280;
 }
 
 .chat-input {
@@ -291,7 +295,7 @@
 }
 
 .chat-input::placeholder {
-  color: #d1d5db;
+  color: #9ca3af;
 }
 
 .chat-input:disabled {
