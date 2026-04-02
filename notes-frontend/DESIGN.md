@@ -51,6 +51,9 @@ Selecting a file from the Files panel automatically switches to the Entries pane
 ### Entry Model
 Each entry (`Line`) is a block of text that can contain internal newlines (`\n`). Entries are separated from each other — they are not the same as lines of text within an entry.
 
+### Click-to-focus (Desktop)
+Clicking anywhere in the editor body's white space (i.e. `e.target === e.currentTarget`, not directly on an entry) focuses the last entry at the end of its text. Desktop only — skipped on `(max-width: 768px)`. Also skips if the user has text selected to avoid interrupting copy actions.
+
 ### Keyboard Shortcuts (Desktop)
 - `Enter` — insert a newline within the current entry
 - `Shift+Enter` — create a new blank entry above the current one
@@ -176,6 +179,16 @@ auth.users DELETE → workspaces DELETE CASCADE → notes DELETE CASCADE → ent
 Before this migration, `workspaces.user_id` and `notes.user_id` were plain UUID columns with no FK to `auth.users`. Deleting an auth user left all their data orphaned — publicly shared note URLs remained accessible indefinitely.
 
 The migration also cleans up any orphaned rows from previously deleted accounts before adding the constraints.
+
+---
+
+## Agent Panel (Chat Assistant)
+
+### AI Key Management
+The API key input form is only shown when no key is saved. Once a key is stored it is replaced by the `sk-...xxxx` hint and a Remove button. Removing the key brings the input form back. This prevents the form from implying a second key can be added alongside an existing one — the backend enforces one key per provider via upsert (`ON CONFLICT (user_id, provider) DO UPDATE`).
+
+### Click-to-focus (Desktop)
+Clicking anywhere in the chat body focuses the chat input. Desktop only — skipped on `(max-width: 768px)` to avoid triggering the mobile soft keyboard. Also skips if the user has text selected, so copy-pasting from assistant responses is not interrupted.
 
 ---
 

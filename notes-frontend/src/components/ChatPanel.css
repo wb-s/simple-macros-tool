@@ -1,8 +1,8 @@
 /* ── Panel shell ─────────────────────────────────────────────────────────── */
 .chat-panel {
-  width: 300px;
-  min-width: 300px;
-  max-width: 300px;
+  width: 315px;
+  min-width: 315px;
+  max-width: 315px;
   display: flex;
   flex-direction: column;
   background: #ffffff;
