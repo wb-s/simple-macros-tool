@@ -240,8 +240,113 @@
   color: #9ca3af;
 }
 
+/* ── Footer menu ─────────────────────────────────────────────────────────── */
+.footer-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 10px;
+  right: 10px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  padding: 4px;
+  z-index: 100;
+}
+
+.footer-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  color: #374151;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.footer-menu-item:hover {
+  background: #f3f4f6;
+}
+
+.footer-menu-item--danger {
+  color: #ef4444;
+}
+
+.footer-menu-item--danger:hover {
+  background: rgba(239, 68, 68, 0.06);
+}
+
+.footer-menu-confirm,
+.footer-menu-password {
+  padding: 8px 8px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.footer-password-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  outline: none;
+  color: #374151;
+  background: #f9fafb;
+}
+
+.footer-password-input:focus {
+  border-color: #9ca3af;
+}
+
+.footer-password-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.footer-password-rule {
+  font-size: 10px;
+  color: #9ca3af;
+}
+
+.footer-password-rule--met {
+  color: #4ade80;
+}
+
+.footer-password-success {
+  font-size: 12px;
+  color: #16a34a;
+}
+
+.footer-confirm-btn--save {
+  color: #111827;
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.footer-confirm-btn--save:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.footer-confirm-btn--save:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* ── Footer (user / sign-out) ────────────────────────────────────────────── */
 .left-panel-footer {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -269,6 +374,10 @@
 
 .footer-email:hover {
   color: #6b7280;
+}
+
+.footer-email--active {
+  color: #374151;
 }
 
 .footer-signout-btn {

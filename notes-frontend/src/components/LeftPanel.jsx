@@ -1,6 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import InlineEdit from './InlineEdit.jsx';
 import './LeftPanel.css';
+
+const PASSWORD_RULES = [
+  { id: 'length',  label: 'At least 8 characters',  test: (p) => p.length >= 8 },
+  { id: 'upper',   label: 'One uppercase letter',    test: (p) => /[A-Z]/.test(p) },
+  { id: 'lower',   label: 'One lowercase letter',    test: (p) => /[a-z]/.test(p) },
+  { id: 'number',  label: 'One number',              test: (p) => /[0-9]/.test(p) },
+  { id: 'special', label: 'One special character',   test: (p) => /[^A-Za-z0-9]/.test(p) },
+];
+
+function validatePassword(p) {
+  return PASSWORD_RULES.every((r) => r.test(p));
+}
 
 export default function LeftPanel({
   panelTitle,
@@ -19,11 +31,33 @@ export default function LeftPanel({
   userEmail,
   onSignOut,
   onDeleteAccount,
+  onChangePassword,
 }) {
-  const [emailExpanded, setEmailExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordDone, setPasswordDone] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleClick(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+        setChangingPassword(false);
+        setNewPassword('');
+        setPasswordError('');
+        setPasswordDone(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [menuOpen]);
 
   async function handleDeleteAccount() {
     setDeleting(true);
@@ -33,6 +67,25 @@ export default function LeftPanel({
     } catch (err) {
       setDeleteError('Failed to delete account. Please try again.');
       setDeleting(false);
+    }
+  }
+
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    setPasswordError('');
+    if (!validatePassword(newPassword)) {
+      setPasswordError('Password does not meet the requirements.');
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await onChangePassword(newPassword);
+      setPasswordDone(true);
+      setNewPassword('');
+    } catch (err) {
+      setPasswordError(err.message ?? 'Could not update password.');
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -78,51 +131,120 @@ export default function LeftPanel({
       </div>
 
       {userEmail && (
-        <div className="left-panel-footer">
-          {confirmingDelete ? (
-            <div className="footer-confirm-delete">
-              <span className="footer-confirm-label">Delete account and all data?</span>
-              {deleteError && <span className="footer-confirm-error">{deleteError}</span>}
-              <div className="footer-confirm-actions">
-                <button
-                  className="footer-confirm-btn footer-confirm-btn--cancel"
-                  onClick={() => { setConfirmingDelete(false); setDeleteError(null); }}
-                  disabled={deleting}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="footer-confirm-btn footer-confirm-btn--delete"
-                  onClick={handleDeleteAccount}
-                  disabled={deleting}
-                >
-                  {deleting ? 'Deleting…' : 'Delete'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <button
-                className="footer-email"
-                title={userEmail}
-                onClick={() => setEmailExpanded((v) => !v)}
-              >
-                {userEmail}
-              </button>
-              {emailExpanded && (
-                <button
-                  className="footer-delete-btn"
-                  onClick={() => setConfirmingDelete(true)}
-                  title="Delete account"
-                >
-                  Delete account
-                </button>
+        <div className="left-panel-footer" ref={menuRef}>
+          {menuOpen && (
+            <div className="footer-menu">
+              {confirmingDelete ? (
+                <div className="footer-menu-confirm">
+                  <span className="footer-confirm-label">Delete account and all data?</span>
+                  {deleteError && <span className="footer-confirm-error">{deleteError}</span>}
+                  <div className="footer-confirm-actions">
+                    <button
+                      className="footer-confirm-btn footer-confirm-btn--cancel"
+                      onClick={() => { setConfirmingDelete(false); setDeleteError(null); }}
+                      disabled={deleting}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      className="footer-confirm-btn footer-confirm-btn--delete"
+                      onClick={handleDeleteAccount}
+                      disabled={deleting}
+                    >
+                      {deleting ? 'Deleting…' : 'Delete'}
+                    </button>
+                  </div>
+                </div>
+              ) : changingPassword ? (
+                <div className="footer-menu-password">
+                  {passwordDone ? (
+                    <>
+                      <span className="footer-password-success">Password updated.</span>
+                      <button
+                        className="footer-menu-item"
+                        onClick={() => { setChangingPassword(false); setPasswordDone(false); setMenuOpen(false); }}
+                      >
+                        Done
+                      </button>
+                    </>
+                  ) : (
+                    <form onSubmit={handleChangePassword}>
+                      <input
+                        className="footer-password-input"
+                        type="password"
+                        placeholder="New password"
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                      />
+                      {newPassword.length > 0 && (
+                        <ul className="footer-password-rules">
+                          {PASSWORD_RULES.map((rule) => (
+                            <li
+                              key={rule.id}
+                              className={`footer-password-rule${rule.test(newPassword) ? ' footer-password-rule--met' : ''}`}
+                            >
+                              {rule.test(newPassword) ? '✓' : '·'} {rule.label}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {passwordError && <span className="footer-confirm-error">{passwordError}</span>}
+                      <div className="footer-confirm-actions">
+                        <button
+                          type="button"
+                          className="footer-confirm-btn footer-confirm-btn--cancel"
+                          onClick={() => { setChangingPassword(false); setNewPassword(''); setPasswordError(''); }}
+                          disabled={passwordSaving}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="footer-confirm-btn footer-confirm-btn--save"
+                          disabled={passwordSaving || !newPassword.trim()}
+                        >
+                          {passwordSaving ? '…' : 'Save'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <button
+                    className="footer-menu-item"
+                    onClick={() => setChangingPassword(true)}
+                  >
+                    Change password
+                  </button>
+                  <button
+                    className="footer-menu-item footer-menu-item--danger"
+                    onClick={() => setConfirmingDelete(true)}
+                  >
+                    Delete account
+                  </button>
+                </>
               )}
-              <button className="footer-signout-btn" onClick={onSignOut} title="Sign out">
-                Sign out
-              </button>
-            </>
+            </div>
           )}
+          <button
+            className={`footer-email${menuOpen ? ' footer-email--active' : ''}`}
+            title={userEmail}
+            onClick={() => {
+              setMenuOpen((v) => !v);
+              setConfirmingDelete(false);
+              setChangingPassword(false);
+              setNewPassword('');
+              setPasswordError('');
+              setPasswordDone(false);
+            }}
+          >
+            {userEmail}
+          </button>
+          <button className="footer-signout-btn" onClick={onSignOut} title="Sign out">
+            Sign out
+          </button>
         </div>
       )}
     </div>

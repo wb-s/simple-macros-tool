@@ -16,7 +16,7 @@ const makeLine = (text = '') => ({
 });
 
 export default function App() {
-  const { user, session, signOut, deleteAccount } = useAuth();
+  const { user, session, signOut, deleteAccount, updatePassword } = useAuth();
 
   const [workspaces, setWorkspaces] = useState([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(null);
@@ -71,6 +71,7 @@ export default function App() {
     user={user}
     signOut={signOut}
     deleteAccount={deleteAccount}
+    updatePassword={updatePassword}
     workspaces={workspaces}
     setWorkspaces={setWorkspaces}
     activeWorkspaceId={activeWorkspaceId}
@@ -95,7 +96,7 @@ export default function App() {
 
 // Separated so hooks don't violate rules-of-hooks with early returns above
 function AppShell({
-  user, signOut, deleteAccount,
+  user, signOut, deleteAccount, updatePassword,
   workspaces, setWorkspaces,
   activeWorkspaceId, setActiveWorkspaceId,
   activeFileId, setActiveFileId,
@@ -400,6 +401,7 @@ function AppShell({
         user={user}
         onSignOut={signOut}
         onDeleteAccount={deleteAccount}
+        onChangePassword={updatePassword}
       />
     );
   }
@@ -424,6 +426,7 @@ function AppShell({
         userEmail={user.email}
         onSignOut={signOut}
         onDeleteAccount={deleteAccount}
+        onChangePassword={updatePassword}
       />
       <div className="panel-divider" />
       <Editor
