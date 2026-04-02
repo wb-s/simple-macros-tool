@@ -6,6 +6,7 @@ import MobileShell from './components/MobileShell.jsx';
 import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AuthPage from './auth/AuthPage.jsx';
+import ResetPasswordPage from './auth/ResetPasswordPage.jsx';
 import './App.css';
 
 const makeLine = (text = '') => ({
@@ -15,7 +16,7 @@ const makeLine = (text = '') => ({
 });
 
 export default function App() {
-  const { user, session, signOut, deleteAccount } = useAuth();
+  const { user, session, signOut, deleteAccount, updatePassword } = useAuth();
 
   const [workspaces, setWorkspaces] = useState([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(null);
@@ -50,6 +51,11 @@ export default function App() {
   // available before any child component effects fire their API calls.
   setAuthToken(session?.access_token ?? null);
 
+  // ── Password reset route ─────────────────────────────────────────────────
+  if (window.location.pathname === '/reset-password') {
+    return <ResetPasswordPage />;
+  }
+
   // ── Waiting for auth to initialize ───────────────────────────────────────
   // user === undefined means Supabase hasn't resolved the initial session yet
   if (user === undefined) {
@@ -65,6 +71,7 @@ export default function App() {
     user={user}
     signOut={signOut}
     deleteAccount={deleteAccount}
+    updatePassword={updatePassword}
     workspaces={workspaces}
     setWorkspaces={setWorkspaces}
     activeWorkspaceId={activeWorkspaceId}
@@ -89,7 +96,7 @@ export default function App() {
 
 // Separated so hooks don't violate rules-of-hooks with early returns above
 function AppShell({
-  user, signOut, deleteAccount,
+  user, signOut, deleteAccount, updatePassword,
   workspaces, setWorkspaces,
   activeWorkspaceId, setActiveWorkspaceId,
   activeFileId, setActiveFileId,
@@ -394,6 +401,7 @@ function AppShell({
         user={user}
         onSignOut={signOut}
         onDeleteAccount={deleteAccount}
+        onChangePassword={updatePassword}
       />
     );
   }
@@ -418,6 +426,7 @@ function AppShell({
         userEmail={user.email}
         onSignOut={signOut}
         onDeleteAccount={deleteAccount}
+        onChangePassword={updatePassword}
       />
       <div className="panel-divider" />
       <Editor
