@@ -188,14 +188,6 @@ export default function AuthPage() {
           </button>
         </form>
 
-        {mode === 'login' && (
-          <p className="auth-switch">
-            <button className="auth-toggle-btn" onClick={goToReset}>
-              Reset your password
-            </button>
-          </p>
-        )}
-
         <div className="auth-divider"><span>or</span></div>
 
         <button className="auth-oauth-btn" onClick={signInWithGitHub} type="button">
@@ -211,6 +203,14 @@ export default function AuthPage() {
             {mode === 'login' ? 'Register' : 'Log in'}
           </button>
         </p>
+
+        {mode === 'login' && (
+          <p className="auth-switch">
+            <button className="auth-toggle-btn" onClick={goToReset}>
+              Reset your password
+            </button>
+          </p>
+        )}
       </div>
     </div>
   );
