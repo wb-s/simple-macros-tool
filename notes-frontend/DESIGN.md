@@ -34,7 +34,7 @@ Three tabs, fixed at the bottom of the screen. Height is `56px` + `env(safe-area
 
 Active tab: dark (`#111827`). Inactive: grey (`#9ca3af`).
 
-Sign out is accessible from the footer of the Files panel — no separate Settings tab.
+Sign out and account settings (change password, delete account) are accessible from the footer of the Files panel — no separate Settings tab.
 
 Swipe gestures were removed — tab bar only. Swipe conflicts with text editing in the Entries panel and adds unpredictable navigation for a three-tab layout.
 
@@ -131,21 +131,34 @@ Users can sign in / register with GitHub via `supabase.auth.signInWithOAuth({ pr
 
 The "Continue with GitHub" button appears on both the login and register views, below the email/password form separated by an "or" divider.
 
+### Password Reset (logged out)
+
+"Reset your password" link appears on the login page below the "Don't have an account? Register" line. Clicking it switches to a reset mode that shows an email-only form. Submitting calls `supabase.auth.resetPasswordForEmail(email, { redirectTo: '<frontend>/reset-password' })`, which sends a reset email via Brevo. On success a confirmation screen is shown: "Check your email — we sent a reset link to {email}."
+
+The `/reset-password` route is handled without a router — `App.jsx` checks `window.location.pathname` before any auth logic and renders `ResetPasswordPage` if matched. When the user lands on that page, Supabase detects the recovery token in the URL hash and fires `onAuthStateChange` with event `PASSWORD_RECOVERY`. `AuthContext` sets `recoveryMode: true` on that event. `ResetPasswordPage` shows a "Verifying…" state until `recoveryMode` is true, then presents a new-password form with the same strength rules as registration. On success, `supabase.auth.updateUser({ password })` is called, then the user is redirected to `/`.
+
+### Change Password (logged in)
+
+Available from the account menu in the left panel footer (see **User Account Menu** below). Uses `supabase.auth.updateUser({ password: newPassword })` directly — no email step required since the user is already authenticated. Does not require the current password (Supabase SDK limitation). Same password strength rules as registration are enforced client-side before the call is made.
+
 ### Dev bypass
 If `VITE_SUPABASE_URL` is not set (Supabase client is null) and `VITE_DEV_BYPASS_AUTH=true`, the frontend sets a fake user and skips auth entirely. The API backend matches with `DEV_DEFAULT_USER_ID` fallback when `ENV=dev` and no Bearer token is present.
 
 ---
 
+## User Account Menu
+
+The left panel footer shows the user's email address and a "Sign out" button. Clicking the email opens a popup menu above the footer with two options:
+
+- **Change password** — inline form with password strength rules, Save/Cancel buttons. Calls `supabase.auth.updateUser({ password })` on submit. Shows "Password updated." on success.
+- **Delete account** — inline confirmation: "Delete account and all data? [Cancel] [Delete]"
+
+Clicking outside the menu closes it and resets all sub-states. The "Sign out" button remains in the footer and is not part of the menu.
+
 ## User Account Deletion
 
 ### In-app delete flow
-A "Delete account" button lives in the left panel footer alongside Sign out. Clicking it shows an inline confirmation replacing the footer:
-
-```
-Delete account and all data?  [Cancel]  [Delete]
-```
-
-Confirming calls `DELETE /account` on the API, which uses the Supabase service role key to delete the user from `auth.users` server-side. The frontend then signs out immediately to clear the JWT from memory and localStorage (the token remains technically valid until expiry, so local sign-out is required).
+"Delete account" is accessible from the account menu (see above). Confirming calls `DELETE /account` on the API, which uses the Supabase service role key to delete the user from `auth.users` server-side. The frontend then signs out immediately to clear the JWT from memory and localStorage (the token remains technically valid until expiry, so local sign-out is required).
 
 ### API endpoint security
 - `user_id` is derived exclusively from the verified JWT (`get_current_user` dependency) — never from the request body, preventing IDOR
