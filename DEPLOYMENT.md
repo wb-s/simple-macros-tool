@@ -24,12 +24,14 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    ```
    Or paste each file into **Supabase dashboard → SQL Editor** and run.
 
-4. Run migrations **006, 007, 008, and 009 in Supabase SQL Editor only** — these reference `auth.users` or use Supabase-specific functions only accessible from within Supabase (not via external `psql`):
+4. Run migrations **006, 007, 008, 009, 010, and 011 in Supabase SQL Editor only** — these reference `auth.users` or use Supabase-specific functions only accessible from within Supabase (not via external `psql`):
    - Open **Supabase dashboard → SQL Editor**
    - Paste and run `noteentries-api/app/db/migrations/006_users.sql`
    - Paste and run `noteentries-api/app/db/migrations/007_user_cascade_delete.sql`
    - Paste and run `noteentries-api/app/db/migrations/008_rls.sql`
    - Paste and run `noteentries-api/app/db/migrations/009_user_ai_keys.sql`
+   - Paste and run `noteentries-api/app/db/migrations/010_chat_messages.sql`
+   - Paste and run `noteentries-api/app/db/migrations/011_chat_cleared_at.sql`
 
    **006** creates a trigger that provisions default workspaces ("Meals", "Workouts") and a note named for the current month/year for every new organic signup. Skipped for bulk-imported users with `raw_app_meta_data: {"skip_provisioning": true}`.
 
@@ -38,6 +40,10 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    **008** enables Row Level Security on all user-data tables (`workspaces`, `notes`, `entry_raw`, `entry_parsed`, `user_settings`). The backend API uses the service role which bypasses RLS — no API behavior changes. RLS protects the Supabase dashboard, SQL Editor, and any future realtime/PostgREST surface. Note: after running this, the Supabase dashboard table viewer will show 0 rows when browsing tables directly — use the SQL Editor with a `user_id` filter to inspect data.
 
    **009** creates the `user_ai_keys` table for encrypted AI provider key storage, with RLS and cascade delete tied to `auth.users`.
+
+   **010** creates the `chat_messages` table for persistent chat history (role, content, created_at per message), with RLS and cascade delete tied to `auth.users`.
+
+   **011** adds `chat_cleared_at` column to `user_settings`. Tracks when a user last cleared their conversation — messages older than this timestamp are hidden from the history response but retained in the database.
 
 ### 1.2 Configure Auth — Site URL and Redirect URLs
 

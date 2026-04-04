@@ -187,6 +187,11 @@ The migration also cleans up any orphaned rows from previously deleted accounts 
 ### AI Key Management
 The API key input form is only shown when no key is saved. Once a key is stored it is replaced by the `sk-...xxxx` hint and a Remove button. Removing the key brings the input form back. This prevents the form from implying a second key can be added alongside an existing one — the backend enforces one key per provider via upsert (`ON CONFLICT (user_id, provider) DO UPDATE`).
 
+### Chat History Persistence
+Messages are saved to the `chat_messages` table server-side during the stream — user message on request arrival, tool call events as they fire, assistant message on stream completion. History is loaded via `GET /ai/messages` on mount and survives page reloads.
+
+"Clear conversation" calls `POST /ai/messages/clear` which sets `chat_cleared_at = NOW()` on the user's `user_settings` row. Rows are never deleted — the data is retained for usage analysis. The history endpoint filters to messages created after `chat_cleared_at`. The button is only shown in the settings drawer when messages exist.
+
 ### Click-to-focus (Desktop)
 Clicking anywhere in the chat body focuses the chat input. Desktop only — skipped on `(max-width: 768px)` to avoid triggering the mobile soft keyboard. Also skips if the user has text selected, so copy-pasting from assistant responses is not interrupted.
 

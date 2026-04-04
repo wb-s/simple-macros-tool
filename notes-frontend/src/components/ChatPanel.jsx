@@ -16,6 +16,7 @@ export default function ChatPanel() {
 
   useEffect(() => {
     api.listAiKeys().then(setKeys).catch(() => {});
+    api.getMessages().then((rows) => setMessages(dbRowsToMessages(rows))).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -122,6 +123,15 @@ export default function ChatPanel() {
     }
   };
 
+  const clearConversation = async () => {
+    try {
+      await api.clearMessages();
+      setMessages([]);
+    } catch (err) {
+      console.error('Failed to clear messages:', err);
+    }
+  };
+
   const removeKey = async (provider) => {
     try {
       await api.deleteAiKey(provider);
@@ -153,7 +163,7 @@ export default function ChatPanel() {
           {keys.filter((k) => k.provider === 'anthropic').map((k) => (
             <div key={k.provider} className="chat-key-row">
               <span className="chat-key-hint">sk-...{k.key_hint}</span>
-              <button className="chat-key-remove" onClick={() => removeKey(k.provider)}>
+              <button className="chat-key-remove chat-key-remove--neutral" onClick={() => removeKey(k.provider)}>
                 Remove
               </button>
             </div>
@@ -183,6 +193,11 @@ export default function ChatPanel() {
           <p className="chat-settings-note">
             Your key is encrypted at rest and never returned to the browser.
           </p>
+          {messages.length > 0 && (
+            <button className="chat-key-remove chat-key-remove--neutral" onClick={clearConversation}>
+              Clear conversation
+            </button>
+          )}
         </div>
       )}
 
@@ -251,4 +266,32 @@ export default function ChatPanel() {
       </div>
     </div>
   );
+}
+
+// Reconstruct frontend message format from flat DB rows.
+// Consecutive tool_call rows are grouped into the toolCalls array
+// of the assistant message that follows them.
+function dbRowsToMessages(rows) {
+  const messages = [];
+  let pendingToolCalls = [];
+
+  for (const row of rows) {
+    if (row.role === 'tool_call') {
+      pendingToolCalls.push(row.content);
+    } else if (row.role === 'assistant') {
+      messages.push({
+        role: 'assistant',
+        content: row.content,
+        toolCalls: pendingToolCalls,
+        streaming: false,
+      });
+      pendingToolCalls = [];
+    } else {
+      // user message — flush any orphaned tool calls first (shouldn't happen)
+      pendingToolCalls = [];
+      messages.push({ role: 'user', content: row.content });
+    }
+  }
+
+  return messages;
 }

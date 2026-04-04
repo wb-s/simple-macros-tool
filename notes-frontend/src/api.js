@@ -68,6 +68,8 @@ export const api = {
   listAiKeys: () => req('GET', '/ai/keys'),
   storeAiKey: (provider, api_key) => req('POST', '/ai/keys', { provider, api_key }),
   deleteAiKey: (provider) => req('DELETE', `/ai/keys/${provider}`),
+  getMessages: () => req('GET', '/ai/messages'),
+  clearMessages: () => req('POST', '/ai/messages/clear'),
 };
 
 export async function streamChat(message, onChunk, onDone, onError) {

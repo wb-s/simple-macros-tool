@@ -32,6 +32,23 @@ The browser sends the user's message and their Supabase session JWT — nothing 
 
 ### Database
 
+**`chat_messages`** — stores every message exchanged with the assistant, retained permanently for usage analysis.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | PK |
+| `user_id` | uuid | FK → `auth.users` ON DELETE CASCADE |
+| `role` | text | `user`, `assistant`, or `tool_call` |
+| `content` | text | Message text or tool name (for tool_call rows) |
+| `created_at` | timestamptz | |
+
+- Index on `(user_id, created_at)` for efficient per-user history queries.
+- RLS enabled — same policy pattern as all other tables.
+- Cascade delete — wiped automatically when the user account is deleted.
+- "Clear conversation" updates `user_settings.chat_cleared_at` to `NOW()` rather than deleting rows. History queries filter to messages created after this timestamp, so the data is preserved for analysis while the user sees a fresh conversation.
+
+**`user_settings`** — `chat_cleared_at timestamptz` column added (migration 011). `NULL` means never cleared.
+
 **`user_ai_keys`** — stores one encrypted API key per provider per user.
 
 | Column | Type | Notes |
@@ -56,7 +73,8 @@ The browser sends the user's message and their Supabase session JWT — nothing 
 | `app/ai/tools.py` | Tool definitions and executors. All queries are scoped by `user_id` from the JWT — never from model output. |
 | `app/ai/providers.py` | Anthropic streaming provider. Drives the agentic loop: stream text → execute tool calls → continue until `end_turn`. |
 | `app/ai/service.py` | Key CRUD (store, list, delete, decrypt). Validates a key with a cheap test call before saving. |
-| `app/api/ai.py` | HTTP router. Key management endpoints + SSE chat endpoint (rate-limited 20/hour per user). |
+| `app/ai/history.py` | Chat message persistence. `save_message`, `get_history` (filters by `chat_cleared_at`), `clear_history` (upserts timestamp). |
+| `app/api/ai.py` | HTTP router. Key management endpoints + SSE chat endpoint (rate-limited 20/hour per user) + message history endpoints. |
 
 ### Tools (Phase 1 — read-only)
 
@@ -76,6 +94,8 @@ The assistant always fetches real data before answering. It cannot access any ot
 | `GET` | `/ai/keys` | List configured providers — returns hint only, no raw key |
 | `DELETE` | `/ai/keys/{provider}` | Remove a key |
 | `POST` | `/ai/chat` | SSE streaming chat — rate-limited 20/hour |
+| `GET` | `/ai/messages` | Fetch message history (last 100, filtered by `chat_cleared_at`) |
+| `POST` | `/ai/messages/clear` | Set `chat_cleared_at = NOW()` — hides history without deleting rows |
 
 ### Streaming (SSE)
 
@@ -97,24 +117,35 @@ The frontend reads each chunk as it arrives and appends text to the message bubb
 **`ChatPanel.jsx`** — four states:
 
 1. **Empty / no key** — placeholder with a "Set up API key →" button
-2. **Settings drawer** — gear icon in header opens a form to add/replace/remove the Anthropic key. Shows current key as `sk-...xxxx`.
-3. **Conversation** — user messages right-aligned (dark), assistant messages left-aligned (grey), tool call indicators, auto-scroll.
+2. **Settings drawer** — gear icon in header opens a form to add/replace/remove the Anthropic key. Shows current key as `sk-...xxxx`. Also shows a "Clear conversation" button when history exists.
+3. **Conversation** — user messages right-aligned (dark), assistant messages left-aligned (grey), tool call indicators, auto-scroll. History is loaded from the backend on mount and persists across reloads.
 4. **Streaming** — input disabled, blinking cursor at end of in-progress assistant message.
+
+**Message persistence:** Every user message, assistant response, and tool call event is saved to `chat_messages` server-side during the stream. The frontend loads history via `GET /ai/messages` on mount. `dbRowsToMessages()` reconstructs the frontend message format, grouping consecutive `tool_call` rows into the `toolCalls` array of the following assistant message.
+
+**Clear conversation:** Updates `chat_cleared_at` on the user's `user_settings` row. Rows are never deleted — the data is retained for usage analysis. The history query filters to messages after the cleared timestamp.
 
 **`api.js`** additions:
 - `api.listAiKeys()` / `api.storeAiKey(provider, key)` / `api.deleteAiKey(provider)` — key management
+- `api.getMessages()` / `api.clearMessages()` — history and clear
 - `streamChat(message, onChunk, onDone, onError)` — streams the chat response using `fetch` + `ReadableStream`. Uses the same Supabase JWT as all other API calls.
 
 ---
 
 ## Deployment
 
-### Step 1 — Run migration 009
+### Step 1 — Run migrations
 
-Migration `009_user_ai_keys.sql` references `auth.users` and uses Supabase-specific RLS functions — run it in the **Supabase SQL Editor**, not via external `psql`.
+Migration `009_user_ai_keys.sql` references `auth.users` — run in **Supabase SQL Editor**.
+
+Migration `010_chat_messages.sql` references `auth.users` — run in **Supabase SQL Editor**.
+
+Migration `011_chat_cleared_at.sql` is a plain `ALTER TABLE` — run in SQL Editor or via `psql`.
 
 1. Open **Supabase dashboard → SQL Editor**
 2. Paste and run `noteentries-api/app/db/migrations/009_user_ai_keys.sql`
+3. Paste and run `noteentries-api/app/db/migrations/010_chat_messages.sql`
+4. Paste and run `noteentries-api/app/db/migrations/011_chat_cleared_at.sql`
 
 ### Step 2 — Add environment variable
 
@@ -137,6 +168,8 @@ Redeploy the API service and worker after adding the env var. The `anthropic` pa
 ## Post-deploy checklist
 
 - [ ] Migration 009 ran successfully in Supabase SQL Editor (no errors)
+- [ ] Migration 010 ran successfully in Supabase SQL Editor (no errors)
+- [ ] Migration 011 ran successfully (no errors)
 - [ ] `AI_KEY_ENCRYPTION_SECRET` is set on API service and worker in Railway
 - [ ] API service and worker redeployed
 - [ ] Open the app — Agent panel visible in right column
