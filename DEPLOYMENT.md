@@ -45,6 +45,14 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
 
    **011** adds `chat_cleared_at` column to `user_settings`. Tracks when a user last cleared their conversation — messages older than this timestamp are hidden from the history response but retained in the database.
 
+5. Run migration **012** via psql or SQL Editor (no `auth.users` dependency):
+   ```bash
+   PGPASSWORD=<password> psql \
+     "postgresql://postgres@db.<project-ref>.supabase.co:5432/postgres?sslmode=require" \
+     -f noteentries-api/app/db/migrations/012_health_metrics.sql
+   ```
+   **012** replaces the scalar `body_weight` column on `entry_parsed` with a `health_metrics JSONB` column. Existing `body_weight` values are migrated into the new column as `{"body_weight": <value>}` before the old column is dropped. Adds a GIN index for efficient querying of metric types. This design is extensible — new health metrics (heart rate, HRV, etc.) can be stored without further migrations.
+
 ### 1.2 Configure Auth — Site URL and Redirect URLs
 
 1. Go to **Supabase dashboard → Authentication → URL Configuration**

@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 # Columns fetched from entry_parsed in every query
 _PARSED_COLS = (
     "entry_id, date, tags, notes, parse_status, parse_errors, parsed_at, "
-    "entry_type, exercises, meal_times, body_weight, general_notes"
+    "entry_type, exercises, meal_times, health_metrics, general_notes"
 )
 
 
@@ -76,7 +76,7 @@ def _build_parsed_out(parsed_row) -> ParsedFieldsOut:
         entry_type=parsed_row["entry_type"],
         exercises=exercises,
         meal_times=meal_times,
-        body_weight=parsed_row["body_weight"],
+        health_metrics=dict(parsed_row["health_metrics"] or {}),
         general_notes=list(parsed_row["general_notes"] or []),
     )
 

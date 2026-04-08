@@ -41,28 +41,30 @@ async def parse_entry(ctx: dict, entry_id: str) -> None:
         [dataclasses.asdict(m) for m in parsed.meal_times] if parsed.meal_times else None
     )
 
+    health_metrics_data = parsed.health_metrics if parsed.health_metrics else None
+
     async with get_conn() as conn:
         await conn.execute(
             """
             INSERT INTO entry_parsed
                 (entry_id, note_id, workspace_id,
                  date, tags, notes,
-                 entry_type, exercises, meal_times, body_weight, general_notes,
+                 entry_type, exercises, meal_times, health_metrics, general_notes,
                  parse_version, parsed_at, parse_status, parse_errors)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), $13, $14)
             ON CONFLICT (entry_id) DO UPDATE SET
-                date          = EXCLUDED.date,
-                tags          = EXCLUDED.tags,
-                notes         = EXCLUDED.notes,
-                entry_type    = EXCLUDED.entry_type,
-                exercises     = EXCLUDED.exercises,
-                meal_times    = EXCLUDED.meal_times,
-                body_weight   = EXCLUDED.body_weight,
-                general_notes = EXCLUDED.general_notes,
-                parse_version = EXCLUDED.parse_version,
-                parsed_at     = EXCLUDED.parsed_at,
-                parse_status  = EXCLUDED.parse_status,
-                parse_errors  = EXCLUDED.parse_errors
+                date           = EXCLUDED.date,
+                tags           = EXCLUDED.tags,
+                notes          = EXCLUDED.notes,
+                entry_type     = EXCLUDED.entry_type,
+                exercises      = EXCLUDED.exercises,
+                meal_times     = EXCLUDED.meal_times,
+                health_metrics = EXCLUDED.health_metrics,
+                general_notes  = EXCLUDED.general_notes,
+                parse_version  = EXCLUDED.parse_version,
+                parsed_at      = EXCLUDED.parsed_at,
+                parse_status   = EXCLUDED.parse_status,
+                parse_errors   = EXCLUDED.parse_errors
             """,
             eid,
             row["note_id"],
@@ -73,7 +75,7 @@ async def parse_entry(ctx: dict, entry_id: str) -> None:
             parsed.entry_type,
             json.dumps(exercises_data),
             json.dumps(meal_times_data),
-            parsed.body_weight,
+            json.dumps(health_metrics_data),
             json.dumps(parsed.general_notes or []),
             PARSE_VERSION,
             parse_status,

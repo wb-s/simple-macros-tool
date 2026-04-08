@@ -1,5 +1,8 @@
 import uuid
+from datetime import date as _date
 from app.db.pool import get_conn
+
+_ENTRIES_BY_DATE_RANGE_CAP = 500
 
 TOOL_DEFINITIONS = [
     {
@@ -21,8 +24,10 @@ TOOL_DEFINITIONS = [
     {
         "name": "get_entries",
         "description": (
-            "Get all entries in a note, including parsed meal and workout data. "
-            "Use this to answer questions about calories, macros, exercises, or body weight."
+            "Get all entries in a specific note, including parsed meal and workout data. "
+            "Use this to answer questions about calories, macros, exercises, or body weight "
+            "when you already know the note_id. For time-range questions spanning multiple "
+            "notes or days, use get_entries_by_date_range instead."
         ),
         "input_schema": {
             "type": "object",
@@ -31,6 +36,40 @@ TOOL_DEFINITIONS = [
                 "note_id": {"type": "string", "description": "UUID of the note"},
             },
             "required": ["workspace_id", "note_id"],
+        },
+    },
+    {
+        "name": "get_entries_by_date_range",
+        "description": (
+            "Get all entries across all notes within a date range. Use this for any question "
+            "involving a time period — a day, week, month, or multiple months. "
+            "Examples: trends in body weight, bench press progression, meals over February, "
+            "how many times an exercise or food appeared, recent workout history. "
+            "Capped at 500 entries; narrow the date range if you need a subset. "
+            "Returns raw_text alongside structured data so you can read the original log."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "workspace_id": {
+                    "type": "string",
+                    "description": "UUID of the workspace",
+                },
+                "start_date": {
+                    "type": "string",
+                    "description": "Start of date range, inclusive. ISO format YYYY-MM-DD.",
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": "End of date range, inclusive. ISO format YYYY-MM-DD.",
+                },
+                "entry_type": {
+                    "type": "string",
+                    "enum": ["meal", "workout"],
+                    "description": "Optional. Filter to only meal or only workout entries.",
+                },
+            },
+            "required": ["workspace_id", "start_date", "end_date"],
         },
     },
 ]
@@ -47,6 +86,14 @@ async def execute_tool(user_id: str, tool_name: str, tool_input: dict) -> dict:
             uid,
             tool_input.get("workspace_id", ""),
             tool_input.get("note_id", ""),
+        )
+    elif tool_name == "get_entries_by_date_range":
+        return await _get_entries_by_date_range(
+            uid,
+            tool_input.get("workspace_id", ""),
+            tool_input.get("start_date", ""),
+            tool_input.get("end_date", ""),
+            tool_input.get("entry_type"),
         )
     return {"error": f"Unknown tool: {tool_name}"}
 
@@ -79,6 +126,99 @@ async def _get_notes(uid: uuid.UUID, workspace_id_str: str) -> dict:
     return {"notes": [{"id": str(r["id"]), "name": r["name"]} for r in rows]}
 
 
+async def _get_entries_by_date_range(
+    uid: uuid.UUID,
+    workspace_id_str: str,
+    start_date_str: str,
+    end_date_str: str,
+    entry_type: str | None,
+) -> dict:
+    try:
+        wid = uuid.UUID(workspace_id_str)
+    except (ValueError, AttributeError):
+        return {"error": "Invalid workspace_id"}
+    try:
+        start_date = _date.fromisoformat(start_date_str)
+        end_date = _date.fromisoformat(end_date_str)
+    except (ValueError, AttributeError):
+        return {"error": "Invalid date format. Use YYYY-MM-DD."}
+    if end_date < start_date:
+        return {"error": "end_date must be on or after start_date"}
+    if entry_type is not None and entry_type not in ("meal", "workout"):
+        return {"error": "entry_type must be 'meal' or 'workout'"}
+
+    async with get_conn() as conn:
+        ws = await conn.fetchrow(
+            "SELECT id FROM workspaces WHERE id = $1 AND user_id = $2", wid, uid
+        )
+        if not ws:
+            return {"error": "Workspace not found"}
+
+        if entry_type is not None:
+            rows = await conn.fetch(
+                """
+                SELECT er.id, er.note_id, er.raw_text,
+                       ep.entry_type, ep.date, ep.meal_times, ep.exercises,
+                       ep.health_metrics, ep.general_notes
+                FROM entry_raw er
+                JOIN entry_parsed ep ON ep.entry_id = er.id
+                WHERE er.workspace_id = $1
+                  AND er.user_id = $2
+                  AND ep.date >= $3
+                  AND ep.date <= $4
+                  AND ep.entry_type = $5
+                ORDER BY ep.date ASC, er.position ASC
+                LIMIT $6
+                """,
+                wid, uid, start_date, end_date, entry_type, _ENTRIES_BY_DATE_RANGE_CAP,
+            )
+        else:
+            rows = await conn.fetch(
+                """
+                SELECT er.id, er.note_id, er.raw_text,
+                       ep.entry_type, ep.date, ep.meal_times, ep.exercises,
+                       ep.health_metrics, ep.general_notes
+                FROM entry_raw er
+                JOIN entry_parsed ep ON ep.entry_id = er.id
+                WHERE er.workspace_id = $1
+                  AND er.user_id = $2
+                  AND ep.date >= $3
+                  AND ep.date <= $4
+                ORDER BY ep.date ASC, er.position ASC
+                LIMIT $5
+                """,
+                wid, uid, start_date, end_date, _ENTRIES_BY_DATE_RANGE_CAP,
+            )
+
+    entries = []
+    for r in rows:
+        entry: dict = {
+            "id": str(r["id"]),
+            "note_id": str(r["note_id"]),
+            "date": str(r["date"]),
+            "entry_type": r["entry_type"],
+            "raw_text": r["raw_text"],
+        }
+        if r["entry_type"] == "meal" and r["meal_times"]:
+            entry["meal_times"] = r["meal_times"]
+        elif r["entry_type"] == "workout" and r["exercises"]:
+            entry["exercises"] = r["exercises"]
+        if r["health_metrics"]:
+            entry["health_metrics"] = r["health_metrics"]
+        if r["general_notes"]:
+            entry["general_notes"] = r["general_notes"]
+        entries.append(entry)
+
+    result: dict = {"entries": entries, "count": len(entries)}
+    if len(entries) == _ENTRIES_BY_DATE_RANGE_CAP:
+        result["capped"] = True
+        result["cap_note"] = (
+            f"Results limited to {_ENTRIES_BY_DATE_RANGE_CAP} entries. "
+            "Narrow the date range to retrieve a specific subset."
+        )
+    return result
+
+
 async def _get_entries(uid: uuid.UUID, workspace_id_str: str, note_id_str: str) -> dict:
     try:
         wid = uuid.UUID(workspace_id_str)
@@ -102,28 +242,31 @@ async def _get_entries(uid: uuid.UUID, workspace_id_str: str, note_id_str: str) 
         rows = await conn.fetch(
             """
             SELECT er.id, er.raw_text,
-                   ep.entry_type, ep.date, ep.meal_times, ep.exercises,
-                   ep.body_weight, ep.general_notes
+                   ep.entry_type, ep.date, ep.parse_status, ep.meal_times, ep.exercises,
+                   ep.health_metrics, ep.general_notes
             FROM entry_raw er
             LEFT JOIN entry_parsed ep ON ep.entry_id = er.id
-            WHERE er.note_id = $1
+            WHERE er.note_id = $1 AND er.user_id = $2
             ORDER BY er.position ASC
             """,
             nid,
+            uid,
         )
     entries = []
     for r in rows:
         entry: dict = {
             "id": str(r["id"]),
+            "raw_text": r["raw_text"],
             "entry_type": r["entry_type"],
             "date": str(r["date"]) if r["date"] else None,
+            "parse_status": r["parse_status"],
         }
         if r["entry_type"] == "meal" and r["meal_times"]:
             entry["meal_times"] = r["meal_times"]
         elif r["entry_type"] == "workout" and r["exercises"]:
             entry["exercises"] = r["exercises"]
-        if r["body_weight"] is not None:
-            entry["body_weight"] = r["body_weight"]
+        if r["health_metrics"]:
+            entry["health_metrics"] = r["health_metrics"]
         if r["general_notes"]:
             entry["general_notes"] = r["general_notes"]
         entries.append(entry)

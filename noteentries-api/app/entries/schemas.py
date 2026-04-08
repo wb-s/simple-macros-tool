@@ -67,7 +67,7 @@ class ParsedFieldsOut(BaseModel):
     entry_type: str | None = None      # "workout" or "meal"
     exercises: list[ExerciseEntryOut] = []
     meal_times: list[MealTimeEntryOut] = []
-    body_weight: float | None = None
+    health_metrics: dict = {}
     general_notes: list[str] = []
 
 
