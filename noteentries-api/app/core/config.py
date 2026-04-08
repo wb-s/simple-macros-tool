@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     DEV_DEFAULT_USER_ID: str = "00000000-0000-0000-0000-000000000001"
     SUPABASE_URL: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
+    AI_KEY_ENCRYPTION_SECRET: str = ""
 
     @model_validator(mode="after")
     def check_prod_requirements(self) -> "Settings":
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
                 raise ValueError("SUPABASE_SERVICE_ROLE_KEY must be set in prod")
             if not self.ALLOWED_ORIGINS:
                 raise ValueError("ALLOWED_ORIGINS must be set in prod")
+            if not self.AI_KEY_ENCRYPTION_SECRET:
+                raise ValueError("AI_KEY_ENCRYPTION_SECRET must be set in prod")
         return self
 
 

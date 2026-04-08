@@ -355,7 +355,12 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
         </button>
       </div>
 
-      <div className="editor-body">
+      <div className="editor-body" onClick={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (window.matchMedia('(max-width: 768px)').matches) return;
+        if (window.getSelection()?.toString()) return;
+        focusEntry(lines.length - 1, Infinity);
+      }}>
         {lines.map((line, index) => (
           <Line
             key={line.id}
