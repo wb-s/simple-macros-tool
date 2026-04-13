@@ -1,6 +1,7 @@
 import uuid
 import logging
 import anthropic
+import openai
 from fastapi import HTTPException
 from app.db.pool import get_conn
 from app.core.config import settings
@@ -11,7 +12,10 @@ logger = logging.getLogger(__name__)
 
 
 async def store_key(user_id: str, body: StoreKeyRequest) -> KeyOut:
-    await _validate_anthropic_key(body.api_key)
+    if body.provider == "openai":
+        await _validate_openai_key(body.api_key)
+    else:
+        await _validate_anthropic_key(body.api_key)
     uid = uuid.UUID(user_id)
     encrypted = encrypt_key(body.api_key, settings.AI_KEY_ENCRYPTION_SECRET)
     key_hint = body.api_key[-4:]
@@ -76,4 +80,19 @@ async def _validate_anthropic_key(api_key: str) -> None:
         raise HTTPException(status_code=400, detail="Invalid API key")
     except Exception as exc:
         logger.warning("Key validation failed: %s", exc)
+        raise HTTPException(status_code=400, detail="Could not validate API key")
+
+
+async def _validate_openai_key(api_key: str) -> None:
+    try:
+        client = openai.AsyncOpenAI(api_key=api_key)
+        await client.chat.completions.create(
+            model="gpt-4o-mini",
+            max_tokens=1,
+            messages=[{"role": "user", "content": "hi"}],
+        )
+    except openai.AuthenticationError:
+        raise HTTPException(status_code=400, detail="Invalid API key")
+    except Exception as exc:
+        logger.warning("OpenAI key validation failed: %s", exc)
         raise HTTPException(status_code=400, detail="Could not validate API key")

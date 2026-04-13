@@ -79,6 +79,15 @@ The backend API uses the Supabase service role which bypasses RLS, so no existin
 
 ---
 
+## Phase 5 — OpenAI Provider Hardening (2026-04-12)
+
+### 16. `DELETE /ai/keys/{provider}` path parameter constrained to known providers
+**File:** `app/api/ai.py`
+
+The `provider` path parameter was an unvalidated plain `str`. While the underlying `DELETE WHERE user_id = $1 AND provider = $2` query is parameterized (no injection risk), the endpoint accepted arbitrary values. Changed the type annotation to `Literal["anthropic", "openai"]` — FastAPI now returns a 422 for any value outside the literal, consistent with the `StoreKeyRequest` schema on the POST side.
+
+---
+
 ## Phase 4 — AI Assistant Hardening (2026-04-08)
 
 ### 13. `get_entries` final query scoped by `user_id`

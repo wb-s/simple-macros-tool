@@ -140,6 +140,8 @@ Set these in the Railway dashboard for each service: **service → Variables tab
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (see reference below) |
 | `ALLOWED_ORIGINS` | `["https://<your-frontend>.railway.app"]` |
 | `AI_KEY_ENCRYPTION_SECRET` | Long random string — generate with `openssl rand -hex 32`. Encrypts stored user API keys. **Do not change after users have saved keys** — doing so makes all stored keys unreadable. Back this up alongside your other Railway secrets. |
+| `APP_ANTHROPIC_API_KEY` | *(Optional)* Your Anthropic API key for app-provided Claude access. Omit to disable the "App provided" option for Claude. |
+| `APP_OPENAI_API_KEY` | *(Optional)* Your OpenAI API key for app-provided ChatGPT access. Omit to disable the "App provided" option for ChatGPT. |
 
 > **DATABASE_URL note:** Use the **Session Mode pooler** from Supabase (Settings → Database → Connection Pooling → Session mode, port 5432). This is safe with asyncpg's connection pool. Do **not** use Transaction Mode (port 6543) — it conflicts with asyncpg's prepared statements.
 
@@ -206,9 +208,11 @@ No code change required — this was intentionally left at the infrastructure la
 - [ ] Check Railway logs for the worker service — confirm parse jobs complete (`parse_status=ok`)
 - [ ] Confirm `GET /health` returns 200 on the API URL
 - [ ] Go back to Supabase and set **Site URL** + **Redirect URLs** if not done in Phase 1
-- [ ] Click the gear icon in the Agent panel → save an Anthropic API key → confirm `sk-...xxxx` appears
-- [ ] Send a chat message → confirm the response streams in real time
+- [ ] Click the gear icon → confirm Provider toggle (Claude / ChatGPT) and Key source toggle (App provided / Own key) are visible
+- [ ] With "App provided" selected → send a message → confirm response streams (requires `APP_ANTHROPIC_API_KEY` or `APP_OPENAI_API_KEY` set)
+- [ ] Switch to "Own key" → save an API key → confirm `sk-...xxxx` appears → send a message → confirm response streams
 - [ ] Ask a question about your data (e.g. "What did I eat this week?") → confirm the assistant fetches and cites real entries
+- [ ] Confirm the header badge updates when switching providers
 
 ---
 

@@ -16,7 +16,7 @@ A fitness and nutrition tracking app. Users log workouts and meals as free-form 
 | Auth provider | Supabase Auth (JWT) |
 | Database | PostgreSQL (Supabase), two DBs: `noteentries` + `auth_billing` |
 | Parse queue | Redis + ARQ (async job worker) |
-| AI assistant | Anthropic Claude API (user-supplied API key) |
+| AI assistant | Anthropic Claude API or OpenAI API — app-provided keys (server-side) or user-supplied own keys; provider and key source selectable per session |
 | Deployment | Railway |
 
 ## How to Run
@@ -91,7 +91,7 @@ cd notes-frontend && npm run dev
 | Column | Type | Notes |
 |---|---|---|
 | user_id | UUID | |
-| provider | TEXT | e.g. `"anthropic"` |
+| provider | TEXT | `"anthropic"` or `"openai"` — one row per provider per user |
 | encrypted_key | BYTEA | Fernet-encrypted at app layer |
 | key_hint | TEXT | Last 4 chars of plaintext key |
 
@@ -158,11 +158,13 @@ Entry type is detected automatically: presence of any meal-time label (Morning, 
 ## AI Assistant
 
 ### Architecture
-- User stores their own Anthropic API key (Fernet-encrypted in `user_ai_keys`)
-- Chat endpoint streams SSE via an agentic loop (`app/ai/providers.py`)
-- Model: `claude-sonnet-4-6`
-- Chat history persisted in `chat_messages`; soft-cleared via `chat_cleared_at`
-- Prior conversation history (user + assistant turns) is loaded from the DB and passed into every Anthropic API call, giving the model full multi-turn context
+- Two key sources per provider: **app-provided** (server-side env vars, no user key required) and **own key** (user-supplied, Fernet-encrypted in `user_ai_keys`). Supported providers: `"anthropic"` (Claude) and `"openai"` (ChatGPT).
+- Active provider and key source are selected in the frontend and persisted in `localStorage`. Key source determines which endpoint is called.
+- Two chat endpoints: `POST /ai/chat` (own key, 20/hour) and `POST /ai/chat/app` (app key, 5/hour).
+- Chat endpoint streams SSE via an agentic loop (`app/ai/providers.py`) — separate implementations for Anthropic and OpenAI, same shared system prompt and tool set.
+- Models: `claude-sonnet-4-6` (Anthropic), `gpt-4o` (OpenAI)
+- Chat history persisted in `chat_messages`; provider-agnostic (shared across both providers and key sources); soft-cleared via `chat_cleared_at`
+- Prior conversation history (user + assistant turns) is loaded from the DB and passed into every API call, giving the model full multi-turn context
 - Tool call loop is capped at 15 iterations per request to prevent runaway API usage
 
 ### Tools available to the AI
@@ -172,9 +174,9 @@ Entry type is detected automatically: presence of any meal-time label (Morning, 
 | `get_workspaces` | Lists all user workspaces | — |
 | `get_notes` | Lists all notes in a workspace | `workspace_id` |
 | `get_entries` | Gets all entries in a specific note | `workspace_id`, `note_id` |
-| `get_entries_by_date_range` | Gets entries across all notes within a date range | `workspace_id`, `start_date`, `end_date`, `entry_type?` |
+| `get_entries_by_date_range` | Gets entries within a date range | `start_date`, `end_date`, `workspace_id?`, `entry_type?` |
 
-`get_entries_by_date_range` is the primary tool for time-range questions (trends, monthly analysis, exercise history, food frequency). Capped at 500 entries. Returns `raw_text` alongside structured data so the AI can fall back to reading the original log.
+`get_entries_by_date_range` is the primary tool for time-range questions (trends, monthly analysis, exercise history, food frequency). `workspace_id` is optional — omit to search across all workspaces. Capped at 500 entries. Returns `raw_text` alongside structured data so the AI can fall back to reading the original log.
 
 `get_entries` returns `raw_text` and `parse_status` on every entry so the model knows when data is still pending or failed to parse, and can read the raw log as a fallback rather than silently receiving nulls.
 
