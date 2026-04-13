@@ -41,10 +41,11 @@ TOOL_DEFINITIONS = [
     {
         "name": "get_entries_by_date_range",
         "description": (
-            "Get all entries across all notes within a date range. Use this for any question "
+            "Get all entries within a date range. Use this for any question "
             "involving a time period — a day, week, month, or multiple months. "
             "Examples: trends in body weight, bench press progression, meals over February, "
             "how many times an exercise or food appeared, recent workout history. "
+            "workspace_id is optional — omit it to search across all workspaces at once. "
             "Capped at 500 entries; narrow the date range if you need a subset. "
             "Returns raw_text alongside structured data so you can read the original log."
         ),
@@ -53,7 +54,7 @@ TOOL_DEFINITIONS = [
             "properties": {
                 "workspace_id": {
                     "type": "string",
-                    "description": "UUID of the workspace",
+                    "description": "UUID of the workspace. Optional — omit to search all workspaces.",
                 },
                 "start_date": {
                     "type": "string",
@@ -69,7 +70,7 @@ TOOL_DEFINITIONS = [
                     "description": "Optional. Filter to only meal or only workout entries.",
                 },
             },
-            "required": ["workspace_id", "start_date", "end_date"],
+            "required": ["start_date", "end_date"],
         },
     },
 ]
@@ -105,7 +106,7 @@ async def execute_tool(user_id: str, tool_name: str, tool_input: dict) -> dict:
     elif tool_name == "get_entries_by_date_range":
         return await _get_entries_by_date_range(
             uid,
-            tool_input.get("workspace_id", ""),
+            tool_input.get("workspace_id"),
             tool_input.get("start_date", ""),
             tool_input.get("end_date", ""),
             tool_input.get("entry_type"),
@@ -143,15 +144,17 @@ async def _get_notes(uid: uuid.UUID, workspace_id_str: str) -> dict:
 
 async def _get_entries_by_date_range(
     uid: uuid.UUID,
-    workspace_id_str: str,
+    workspace_id_str: str | None,
     start_date_str: str,
     end_date_str: str,
     entry_type: str | None,
 ) -> dict:
-    try:
-        wid = uuid.UUID(workspace_id_str)
-    except (ValueError, AttributeError):
-        return {"error": "Invalid workspace_id"}
+    wid: uuid.UUID | None = None
+    if workspace_id_str:
+        try:
+            wid = uuid.UUID(workspace_id_str)
+        except (ValueError, AttributeError):
+            return {"error": "Invalid workspace_id"}
     try:
         start_date = _date.fromisoformat(start_date_str)
         end_date = _date.fromisoformat(end_date_str)
@@ -163,47 +166,40 @@ async def _get_entries_by_date_range(
         return {"error": "entry_type must be 'meal' or 'workout'"}
 
     async with get_conn() as conn:
-        ws = await conn.fetchrow(
-            "SELECT id FROM workspaces WHERE id = $1 AND user_id = $2", wid, uid
-        )
-        if not ws:
-            return {"error": "Workspace not found"}
+        if wid is not None:
+            ws = await conn.fetchrow(
+                "SELECT id FROM workspaces WHERE id = $1 AND user_id = $2", wid, uid
+            )
+            if not ws:
+                return {"error": "Workspace not found"}
+
+        # Build query — workspace filter is optional
+        conditions = ["er.user_id = $1", "ep.date >= $2", "ep.date <= $3"]
+        params: list = [uid, start_date, end_date]
+
+        if wid is not None:
+            params.append(wid)
+            conditions.append(f"er.workspace_id = ${len(params)}")
 
         if entry_type is not None:
-            rows = await conn.fetch(
-                """
-                SELECT er.id, er.note_id, er.raw_text,
-                       ep.entry_type, ep.date, ep.meal_times, ep.exercises,
-                       ep.health_metrics, ep.general_notes
-                FROM entry_raw er
-                JOIN entry_parsed ep ON ep.entry_id = er.id
-                WHERE er.workspace_id = $1
-                  AND er.user_id = $2
-                  AND ep.date >= $3
-                  AND ep.date <= $4
-                  AND ep.entry_type = $5
-                ORDER BY ep.date ASC, er.position ASC
-                LIMIT $6
-                """,
-                wid, uid, start_date, end_date, entry_type, _ENTRIES_BY_DATE_RANGE_CAP,
-            )
-        else:
-            rows = await conn.fetch(
-                """
-                SELECT er.id, er.note_id, er.raw_text,
-                       ep.entry_type, ep.date, ep.meal_times, ep.exercises,
-                       ep.health_metrics, ep.general_notes
-                FROM entry_raw er
-                JOIN entry_parsed ep ON ep.entry_id = er.id
-                WHERE er.workspace_id = $1
-                  AND er.user_id = $2
-                  AND ep.date >= $3
-                  AND ep.date <= $4
-                ORDER BY ep.date ASC, er.position ASC
-                LIMIT $5
-                """,
-                wid, uid, start_date, end_date, _ENTRIES_BY_DATE_RANGE_CAP,
-            )
+            params.append(entry_type)
+            conditions.append(f"ep.entry_type = ${len(params)}")
+
+        params.append(_ENTRIES_BY_DATE_RANGE_CAP)
+        where = " AND ".join(conditions)
+        rows = await conn.fetch(
+            f"""
+            SELECT er.id, er.note_id, er.raw_text,
+                   ep.entry_type, ep.date, ep.meal_times, ep.exercises,
+                   ep.health_metrics, ep.general_notes
+            FROM entry_raw er
+            JOIN entry_parsed ep ON ep.entry_id = er.id
+            WHERE {where}
+            ORDER BY ep.date ASC, er.position ASC
+            LIMIT ${len(params)}
+            """,
+            *params,
+        )
 
     entries = []
     for r in rows:

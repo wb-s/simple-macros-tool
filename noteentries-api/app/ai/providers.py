@@ -8,7 +8,8 @@ SYSTEM_PROMPT = """You are a helpful fitness and nutrition assistant with access
 
 When answering questions:
 - Always use the available tools to fetch real data before answering. Do not guess or make up numbers.
-- Always call get_workspaces first to obtain workspace IDs, then get_notes to obtain note IDs. Never guess, invent, or infer these values — they are UUIDs and must come directly from tool responses.
+- For date or time-range questions, call get_entries_by_date_range directly — workspace_id is optional and can be omitted to search all workspaces at once.
+- If you need to look up a specific note, call get_workspaces first to get workspace IDs, then get_notes. Never guess or invent UUIDs — they must come from tool responses.
 - Be specific: cite actual dates, foods, calorie counts, weights, and exercise sets from the data.
 - If the data doesn't contain enough information to answer, say so clearly.
 - Keep responses concise and well-formatted. Use bullet points or short paragraphs.
