@@ -1,180 +1,211 @@
-# Notes App Proto-3 — Session Context
+# Macros Tool — Project Context
 
 ## Project Location
-`/Users/williamshields/notes-app-1-1/proto-3`
+`/Users/williamshields/3-2026/macros-tool`
 
 ## What This Is
-A React + Vite prototype for a sales call notes app with a three-pane layout.
-**UI prototype only** — no backend, no auth. Uses localStorage for persistence.
+A fitness and nutrition tracking app. Users log workouts and meals as free-form text entries. A parser extracts structured data (exercises, sets, weights, food items, calories, health metrics) from the raw text. An AI assistant answers questions about the user's data using that structured data.
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + Vite |
+| Backend API | FastAPI (Python), `noteentries-api` |
+| Auth + Billing | FastAPI (Python), `auth-billing-service` |
+| Auth provider | Supabase Auth (JWT) |
+| Database | PostgreSQL (Supabase), two DBs: `noteentries` + `auth_billing` |
+| Parse queue | Redis + ARQ (async job worker) |
+| AI assistant | Anthropic Claude API or OpenAI API — app-provided keys (server-side) or user-supplied own keys; provider and key source selectable per session |
+| Deployment | Railway |
 
 ## How to Run
 ```bash
-cd /Users/williamshields/notes-app-1-1/proto-3
-npm run dev
+# API
+cd noteentries-api && uvicorn app.main:app --reload
+
+# Worker
+cd noteentries-api && arq app.jobs.worker.WorkerSettings
+
+# Frontend
+cd notes-frontend && npm run dev
 # Opens at http://localhost:5173
 ```
 
-## Layout
-```
-+------------------+---------------------------+------------------+
-|  Left Panel      |  Editor (center)          |  Right Panel     |
-|  240px           |  flex: 1                  |  300px           |
-|                  |                           |                  |
-|  WORKSPACES  +   |  Note 1          1 entry  |  AI ASSISTANT    |
-|  ▾ My Workspace  |  ─────────────────────── |  (placeholder)   |
-|    ◦ Note 1      |  ▼ Entry text here...     |                  |
-|                  |  ▶ Collapsed entry...     |                  |
-|                  |  ▼ Another entry          |                  |
-+------------------+---------------------------+------------------+
-```
+---
 
-## Features Implemented
+## Database Schema (`noteentries` DB)
 
-### Left Panel
-- Workspaces list with expand/collapse toggle (▾/▸)
-- Create workspace via `+` button in panel header
-- Create file via `+` button on hovered workspace row
-- Delete workspace or file via `×` button on hover
-- Rename workspace: double-click the name → inline input
-- Rename panel title ("WORKSPACES"): single-click the label → inline input
-- Active file highlighted in blue; persists across refreshes
+### `workspaces`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID | PK, server-generated |
+| user_id | UUID | FK → auth.users |
+| name | TEXT | e.g. "Meals", "Workouts" |
 
-### Editor
-- **Line-by-line entry**: Enter always creates a fresh blank entry below the current one — content to the right of the cursor stays in the current entry unchanged
-- **Backspace at start** merges the current entry up into the previous one, cursor placed at the join point
-- **Text wrapping**: entries wrap automatically at the container boundary, no horizontal scroll ever. Fix: `contenteditable` is wrapped in a plain `div.line-text-wrapper` (owns `flex: 1; min-width: 0; overflow: hidden`) while the editable itself uses `width: 100%`. This bypasses the browser quirk where `contenteditable` ignores `min-width: 0` on a flex item.
-- **Collapse/expand**: each entry has a ▼/▶ toggle. Clicking it only affects that entry. Collapsed entries show a single truncated line with ellipsis.
-- **Arrow key navigation**: ArrowUp/Down moves between entries at the visual edge of a wrapped block
-- **Editable file title**: single-click the filename in the editor header to rename inline; syncs with the sidebar in both directions
-- Entry count shown in header ("N entries")
+### `notes`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID | PK, server-generated |
+| workspace_id | UUID | FK → workspaces |
+| user_id | UUID | |
+| name | TEXT | Frontend calls these "files" |
+| client_rev | INTEGER | Revision counter for conflict detection |
+| share_token | UUID | For public sharing |
+| is_public | BOOLEAN | |
 
-### Multi-entry Selection (partial — known limitation)
-- Drag selection can be initiated from the left gutter / toggle area (not from within entry text)
-- Selected entries highlighted in light blue
-- Right-click selected entries → context menu → "Copy N entries" to clipboard
-- **Known browser limitation**: `contenteditable` elements each form an independent editing host. The browser's text-selection model takes ownership of mouse drags that start inside them, so `mouseenter`-based multi-entry selection is unreliable when initiating from within the text. Option A (dedicated drag handles) and Option B (select mode toggle) are both identified solutions — not yet implemented.
+### `entry_raw`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID | PK, **client-supplied** |
+| note_id | UUID | FK → notes |
+| workspace_id | UUID | |
+| user_id | UUID | |
+| raw_text | TEXT | Full multi-line block as typed |
+| position | INTEGER | Ordering within note (0-based) |
+| collapsed | BOOLEAN | UI collapse state |
 
-### Right Panel
-- AI assistant placeholder (input disabled, "Coming soon" badge)
-- Wired up and ready for backend connection
+### `entry_parsed`
+| Column | Type | Notes |
+|---|---|---|
+| entry_id | UUID | PK + FK → entry_raw (one-to-one) |
+| date | DATE | Parsed from first line of raw_text |
+| tags | TEXT[] | e.g. `["workout"]` or `["meal"]` |
+| entry_type | TEXT | `"workout"` or `"meal"` |
+| exercises | JSONB | List of ExerciseEntry objects (workout) |
+| meal_times | JSONB | List of MealTimeEntry objects (meal) |
+| health_metrics | JSONB | `{"body_weight": 177.5, "heart_rate_max": 162, ...}` |
+| general_notes | TEXT[] | Session-level narrative lines (>80 chars) |
+| parse_status | TEXT | `pending` / `ok` / `failed` |
+| parse_version | INTEGER | |
+| parsed_at | TIMESTAMPTZ | |
 
-### Persistence
-- All state stored in `localStorage` under key `notes-app-proto3-v2`
-- Includes: workspaces, files, lines (text + collapsed state), active workspace/file IDs, panel title
-- App opens with a default "My Workspace → Note 1" on first load
+### `user_settings`
+| Column | Type | Notes |
+|---|---|---|
+| user_id | UUID | PK |
+| panel_title | TEXT | Editable UI label |
+| chat_cleared_at | TIMESTAMPTZ | Soft-clears chat history |
 
-## File Structure
-```
-proto-3/
-├── index.html
-├── package.json
-├── vite.config.js
-└── src/
-    ├── main.jsx
-    ├── index.css
-    ├── App.jsx                      # state, workspace/file CRUD, localStorage
-    ├── App.css
-    └── components/
-        ├── InlineEdit.jsx           # shared single/double-click inline rename
-        ├── InlineEdit.css
-        ├── LeftPanel.jsx            # workspace tree, file list
-        ├── LeftPanel.css
-        ├── Editor.jsx               # line editor, drag selection, context menu
-        ├── Editor.css
-        ├── Line.jsx                 # forwardRef contenteditable with collapse
-        ├── ChatPanel.jsx            # AI chat placeholder
-        └── ChatPanel.css
-```
+### `user_ai_keys`
+| Column | Type | Notes |
+|---|---|---|
+| user_id | UUID | |
+| provider | TEXT | `"anthropic"` or `"openai"` — one row per provider per user |
+| encrypted_key | BYTEA | Fernet-encrypted at app layer |
+| key_hint | TEXT | Last 4 chars of plaintext key |
 
-## Data Model
-```js
-// localStorage key: 'notes-app-proto3-v2'
-{
-  panelTitle: string,              // editable "WORKSPACES" label
-  activeWorkspaceId: string | null,
-  activeFileId: string | null,
-  workspaces: [
-    {
-      id: string,
-      name: string,
-      expanded: boolean,
-      files: [
-        {
-          id: string,
-          name: string,
-          lines: [
-            { id: string, text: string, collapsed: boolean }
-          ]
-        }
-      ]
-    }
-  ]
-}
+### `chat_messages`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID | |
+| user_id | UUID | |
+| role | TEXT | `user` / `assistant` / `tool_call` |
+| content | TEXT | |
+| created_at | TIMESTAMPTZ | |
+
+---
+
+## Entry Data Structures
+
+### `exercises` JSONB shape
+```json
+[
+  {
+    "name": "Bench",
+    "inline_note": "paused reps",
+    "sets": [
+      { "raw": "175 5", "weight": 175.0, "reps": 5, "duration_text": null, "notes": null },
+      { "raw": "175 5 slow", "weight": 175.0, "reps": 5, "duration_text": null, "notes": "slow" }
+    ]
+  }
+]
 ```
 
-## Key Implementation Details
+### `meal_times` JSONB shape
+```json
+[
+  {
+    "label": "Lunch",
+    "foods": [
+      { "description": "Chicken breast 300 cal", "calories": 300 },
+      { "description": "Brown rice", "calories": null }
+    ]
+  }
+]
+```
 
-### Cursor management (Editor.jsx)
-- `pendingFocus` ref: set before `setLines(...)`, consumed in `useLayoutEffect` after DOM update
-- `getCursorOffset(el)` — builds a pre-cursor Range and calls `.toString().length` for accurate offset across any node type
-- `offset: Infinity` used as a sentinel meaning "end of text" (ArrowUp navigating to previous entry)
-- `skipNextSave` ref: prevents re-saving to localStorage on the initial load of a file
+### `health_metrics` JSONB shape
+```json
+{ "body_weight": 177.5, "heart_rate_resting": 58, "heart_rate_max": 162 }
+```
+Extensible — new metric types can be added without a migration. Indexed with GIN for efficient querying.
 
-### DOM sync (Line.jsx)
-- `useLayoutEffect` checks `el.textContent !== line.text` before writing — no-op when user is typing (DOM already matches state), fires only on external changes (merge/split)
-- `forwardRef` exposes the contenteditable element to Editor's `lineRefs` array
+---
 
-### Text wrapping fix
-- **Problem**: browsers treat `contenteditable` as an intrinsic-width editing host, ignoring `min-width: 0` on a flex item
-- **Fix**: `div.line-text-wrapper` owns `flex: 1; min-width: 0; overflow: hidden`; the `contenteditable` inside uses `width: 100%; white-space: pre-wrap; word-break: break-word`
+## Entry Parse Pipeline
 
-### InlineEdit component
-- `trigger="click"` for prominent titles (editor filename, panel title)
-- `trigger="dblclick"` for list items where a single click performs another action (workspace toggle, file open)
-- Syncs `draft` from `value` prop via `useEffect` for bidirectional rename (sidebar ↔ editor header)
+1. Frontend sends raw text entries via `POST /workspaces/{wid}/notes/{nid}/entries/sync`
+2. `entry_raw` row is upserted; `entry_parsed` row is created with `parse_status = "pending"`
+3. Parse job is enqueued to Redis via ARQ
+4. Worker (`app/jobs/worker.py`) calls `parse_raw_text()`, writes structured fields to `entry_parsed`
+5. `parse_status` → `ok` or `failed`
 
-### Multi-entry drag selection
-- `isDragging` is a `useRef` (not state) — prevents re-renders on every mousemove
-- Drag start requires mousedown on `.line-row` background (not contenteditable, not button)
-- `mouseenter` on each row extends the selection range during drag
-- Global `window mouseup` listener ends drag regardless of where mouse is released
-- **Root cause of limitation**: when drag starts on or near a contenteditable, the browser's editing model captures subsequent mouse events, making `mouseenter` on other rows unreliable
+Entry type is detected automatically: presence of any meal-time label (Morning, Lunch, Dinner, etc.) → `meal`; otherwise → `workout`.
 
-## Bigger Picture (Where This Is Headed)
+---
 
-### Vision
+## AI Assistant
 
-### Planned Stack
-| Layer | Technology |
+### Architecture
+- Two key sources per provider: **app-provided** (server-side env vars, no user key required) and **own key** (user-supplied, Fernet-encrypted in `user_ai_keys`). Supported providers: `"anthropic"` (Claude) and `"openai"` (ChatGPT).
+- Active provider and key source are selected in the frontend and persisted in `localStorage`. Key source determines which endpoint is called.
+- Two chat endpoints: `POST /ai/chat` (own key, 20/hour) and `POST /ai/chat/app` (app key, 5/hour).
+- Chat endpoint streams SSE via an agentic loop (`app/ai/providers.py`) — separate implementations for Anthropic and OpenAI, same shared system prompt and tool set.
+- Models: `claude-sonnet-4-6` (Anthropic), `gpt-4o` (OpenAI)
+- Chat history persisted in `chat_messages`; provider-agnostic (shared across both providers and key sources); soft-cleared via `chat_cleared_at`
+- Prior conversation history (user + assistant turns) is loaded from the DB and passed into every API call, giving the model full multi-turn context
+- Tool call loop is capped at 15 iterations per request to prevent runaway API usage
+
+### Tools available to the AI
+
+| Tool | Description | Inputs |
+|---|---|---|
+| `get_workspaces` | Lists all user workspaces | — |
+| `get_notes` | Lists all notes in a workspace | `workspace_id` |
+| `get_entries` | Gets all entries in a specific note | `workspace_id`, `note_id` |
+| `get_entries_by_date_range` | Gets entries within a date range | `start_date`, `end_date`, `workspace_id?`, `entry_type?` |
+
+`get_entries_by_date_range` is the primary tool for time-range questions (trends, monthly analysis, exercise history, food frequency). `workspace_id` is optional — omit to search across all workspaces. Capped at 500 entries. Returns `raw_text` alongside structured data so the AI can fall back to reading the original log.
+
+`get_entries` returns `raw_text` and `parse_status` on every entry so the model knows when data is still pending or failed to parse, and can read the raw log as a fallback rather than silently receiving nulls.
+
+All tool queries are scoped to the authenticated user — `user_id` is injected server-side and never taken from tool input. Each tool verifies workspace ownership before returning data. The final entry query in `get_entries` also filters on `user_id` directly as a defense-in-depth backstop.
+
+### Security model
+- User data access is enforced at the tool layer: every DB query filters on `user_id`
+- Workspace ownership is verified before querying notes or entries
+- `get_entries` final query includes `AND er.user_id = $uid` as a backstop against data integrity anomalies
+- `user_id` comes from the JWT, not from the AI or client
+- API keys are encrypted at rest; only a 4-char hint is ever returned to the frontend
+- Row Level Security is enabled on all user-data tables as a second layer
+- `tool_call` history rows are excluded from the Anthropic message format (they are UI-display records only)
+
+---
+
+## Migration History (`noteentries-api/app/db/migrations/`)
+
+| File | Description |
 |---|---|
-| Frontend | React + Vite → possibly Next.js |
-| Backend API | FastAPI (Python) |
-| Auth | Supabase Auth |
-| Primary DB | Supabase / PostgreSQL |
-| Flexible storage | PostgreSQL JSONB columns |
-| Cache | Redis |
-| Deployment | Railway |
-
-### Planned Architecture
-```
-Frontend (React)
-    ↓ REST / WebSocket
-FastAPI
-    ├── Auth (Supabase Auth)
-    ├── Workspace / file CRUD
-    ├── Raw text ingestion
-    └── Schema inference service
-            ↓
-    PostgreSQL (Supabase)
-        ├── raw_text       -- original input, always preserved
-        ├── inferred JSONB -- inferred structured fields
-        ├── schema_id      -- groups similar entries
-        └── confidence     -- inference certainty score
-    Redis (sessions, inference cache)
-```
-
-## Next Steps
-- [ ] Connect right panel AI chat to an LLM (Claude API)
-- [ ] Connect to FastAPI backend for persistence (replace localStorage)
-- [ ] Add Supabase auth
-- [ ] Workspace / file management API
+| 001_workspaces.sql | `workspaces` table |
+| 002_notes.sql | `notes` table |
+| 003_entries.sql | `entry_raw` + `entry_parsed` tables |
+| 004_user_settings.sql | `user_settings` table |
+| 005_note_sharing.sql | `share_token`, `is_public` on notes |
+| 006_users.sql | Supabase trigger — auto-provision on signup |
+| 007_user_cascade_delete.sql | Cascade deletes on user removal |
+| 008_rls.sql | Row Level Security on all user tables |
+| 009_user_ai_keys.sql | `user_ai_keys` table |
+| 010_chat_messages.sql | `chat_messages` table |
+| 011_chat_cleared_at.sql | `chat_cleared_at` on `user_settings` |
+| 012_health_metrics.sql | Replaces scalar `body_weight` with `health_metrics` JSONB |

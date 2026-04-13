@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 
 class StoreKeyRequest(BaseModel):
-    provider: Literal["anthropic"]
+    provider: Literal["anthropic", "openai"]
     api_key: str = Field(min_length=10, max_length=500)
 
 
@@ -17,3 +17,4 @@ class KeyOut(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    provider: Literal["anthropic", "openai"] = "anthropic"

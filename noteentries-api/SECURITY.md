@@ -77,6 +77,36 @@ The backend API uses the Supabase service role which bypasses RLS, so no existin
 
 ---
 
+---
+
+## Phase 5 — OpenAI Provider Hardening (2026-04-12)
+
+### 16. `DELETE /ai/keys/{provider}` path parameter constrained to known providers
+**File:** `app/api/ai.py`
+
+The `provider` path parameter was an unvalidated plain `str`. While the underlying `DELETE WHERE user_id = $1 AND provider = $2` query is parameterized (no injection risk), the endpoint accepted arbitrary values. Changed the type annotation to `Literal["anthropic", "openai"]` — FastAPI now returns a 422 for any value outside the literal, consistent with the `StoreKeyRequest` schema on the POST side.
+
+---
+
+## Phase 4 — AI Assistant Hardening (2026-04-08)
+
+### 13. `get_entries` final query scoped by `user_id`
+**File:** `app/ai/tools.py`
+
+The `_get_entries` tool verified workspace and note ownership via pre-checks (`WHERE id = $x AND user_id = $y`) but the final `entry_raw` query only filtered by `note_id`. Added `AND er.user_id = $uid` to the entry fetch as a final backstop. Prevents any data integrity anomaly (e.g. cross-contaminated note entries) from leaking data that passed the ownership checks above.
+
+### 14. Tool call loop iteration cap
+**File:** `app/ai/providers.py`
+
+The agentic `while True` loop had no exit condition other than `stop_reason != "tool_use"`. A misbehaving or adversarial prompt could drive the model to call tools indefinitely, consuming the user's Anthropic API credits. Added `_MAX_TOOL_ITERATIONS = 15` — the loop breaks at the cap and emits a visible `[tool call limit reached]` text chunk so the user sees why the response stopped.
+
+### 15. Conversation history excludes `tool_call` rows from Anthropic messages
+**File:** `app/ai/providers.py`
+
+Prior chat turns are now loaded from `chat_messages` and passed to the Anthropic API for multi-turn context. `tool_call` rows (stored for UI display) are filtered out — they are not valid Anthropic message format and would cause API errors if included. Only `user` and `assistant` role rows are forwarded. A guard also trims any dangling user turns caused by a previous crashed stream, preventing consecutive user messages which the Anthropic API rejects.
+
+---
+
 ## Phase 2 — Production Hardening (pending)
 
 See open items in production readiness review:

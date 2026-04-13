@@ -126,7 +126,7 @@ class ParsedFields:
     entry_type: str | None = None      # "workout" or "meal"
     exercises: list[ExerciseEntry] = field(default_factory=list)
     meal_times: list[MealTimeEntry] = field(default_factory=list)
-    body_weight: float | None = None   # in lbs
+    health_metrics: dict = field(default_factory=dict)  # e.g. {"body_weight": 177.5, "heart_rate_max": 162}
     general_notes: list[str] = field(default_factory=list)
 
 
@@ -313,7 +313,7 @@ def _parse_workout_body(lines: list[str], result: ParsedFields) -> None:
         if m:
             val = m.group(1) or m.group(2)
             if val:
-                result.body_weight = float(val)
+                result.health_metrics["body_weight"] = float(val)
             current_exercise = None
             pending_body_weight = False
             continue
@@ -334,7 +334,7 @@ def _parse_workout_body(lines: list[str], result: ParsedFields) -> None:
         if pending_body_weight:
             bw = _extract_body_weight(line)
             if bw is not None:
-                result.body_weight = bw
+                result.health_metrics["body_weight"] = bw
                 pending_body_weight = False
                 continue
             pending_body_weight = False
@@ -381,7 +381,7 @@ def _parse_meal_body(lines: list[str], result: ParsedFields) -> None:
         if m:
             val = m.group(1) or m.group(2)
             if val:
-                result.body_weight = float(val)
+                result.health_metrics["body_weight"] = float(val)
             pending_body_weight = False
             continue
 
@@ -394,7 +394,7 @@ def _parse_meal_body(lines: list[str], result: ParsedFields) -> None:
         if pending_body_weight:
             bw = _extract_body_weight(line)
             if bw is not None:
-                result.body_weight = bw
+                result.health_metrics["body_weight"] = bw
                 pending_body_weight = False
                 continue
             pending_body_weight = False
