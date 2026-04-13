@@ -7,7 +7,7 @@ from app.auth.dependencies import get_current_user
 from app.core.rate_limit import limiter
 from app.ai import service
 from app.ai.schemas import StoreKeyRequest, KeyOut, ChatRequest
-from app.ai.providers import stream_anthropic_chat
+from app.ai.providers import stream_anthropic_chat, stream_openai_chat
 from app.ai import history
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -62,19 +62,21 @@ async def chat(
     body: ChatRequest,
     user_id: str = Depends(get_current_user),
 ):
-    api_key = await service.get_decrypted_key(user_id, "anthropic")
+    api_key = await service.get_decrypted_key(user_id, body.provider)
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No Anthropic API key configured.",
+            detail=f"No {body.provider} API key configured.",
         )
+
+    stream_fn = stream_anthropic_chat if body.provider == "anthropic" else stream_openai_chat
 
     await history.save_message(user_id, "user", body.message)
 
     async def event_stream():
         assistant_text = []
         try:
-            async for chunk in stream_anthropic_chat(api_key, user_id, body.message):
+            async for chunk in stream_fn(api_key, user_id, body.message):
                 # Parse the SSE line to extract the event payload for saving
                 if chunk.startswith("data: ") and chunk.strip() != "data: [DONE]":
                     try:

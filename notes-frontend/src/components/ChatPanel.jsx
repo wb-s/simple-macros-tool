@@ -2,15 +2,22 @@ import { useState, useEffect, useRef } from 'react';
 import { api, streamChat } from '../api.js';
 import './ChatPanel.css';
 
+const PROVIDER_LABELS = { anthropic: 'Claude', openai: 'ChatGPT' };
+const PROVIDER_PLACEHOLDERS = { anthropic: 'sk-ant-...', openai: 'sk-...' };
+
 export default function ChatPanel() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [keys, setKeys] = useState([]);
-  const [newKey, setNewKey] = useState('');
-  const [savingKey, setSavingKey] = useState(false);
-  const [keyError, setKeyError] = useState('');
+  const [newAnthropicKey, setNewAnthropicKey] = useState('');
+  const [newOpenAiKey, setNewOpenAiKey] = useState('');
+  const [savingKey, setSavingKey] = useState(''); // '' | 'anthropic' | 'openai'
+  const [keyError, setKeyError] = useState({ anthropic: '', openai: '' });
+  const [activeProvider, setActiveProvider] = useState(
+    () => localStorage.getItem('chat_provider') || 'anthropic',
+  );
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -23,7 +30,13 @@ export default function ChatPanel() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const hasKey = keys.length > 0;
+  const keyFor = (provider) => keys.find((k) => k.provider === provider);
+  const hasKey = !!keyFor(activeProvider);
+
+  const handleProviderChange = (provider) => {
+    setActiveProvider(provider);
+    localStorage.setItem('chat_provider', provider);
+  };
 
   const send = async () => {
     const text = input.trim();
@@ -40,6 +53,7 @@ export default function ChatPanel() {
     try {
       await streamChat(
         text,
+        activeProvider,
         (chunk) => {
           if (chunk.type === 'text') {
             setMessages((prev) => {
@@ -88,7 +102,7 @@ export default function ChatPanel() {
         const next = [...prev];
         const last = { ...next[next.length - 1] };
         last.content = err.message.includes('400')
-          ? 'No API key configured. Add one in settings.'
+          ? `No ${PROVIDER_LABELS[activeProvider]} API key configured. Add one in settings.`
           : 'Something went wrong. Please try again.';
         last.error = true;
         last.streaming = false;
@@ -106,20 +120,22 @@ export default function ChatPanel() {
     }
   };
 
-  const saveKey = async () => {
-    if (!newKey.trim()) return;
-    setSavingKey(true);
-    setKeyError('');
+  const saveKey = async (provider, keyValue) => {
+    if (!keyValue.trim()) return;
+    setSavingKey(provider);
+    setKeyError((prev) => ({ ...prev, [provider]: '' }));
     try {
-      const key = await api.storeAiKey('anthropic', newKey.trim());
-      setKeys([key]);
-      setNewKey('');
+      const key = await api.storeAiKey(provider, keyValue.trim());
+      setKeys((prev) => [...prev.filter((k) => k.provider !== provider), key]);
+      if (provider === 'anthropic') setNewAnthropicKey('');
+      else setNewOpenAiKey('');
     } catch (err) {
-      setKeyError(
-        err.message.includes('Invalid') ? 'Invalid API key.' : 'Could not save key. Try again.',
-      );
+      setKeyError((prev) => ({
+        ...prev,
+        [provider]: err.message.includes('Invalid') ? 'Invalid API key.' : 'Could not save key. Try again.',
+      }));
     } finally {
-      setSavingKey(false);
+      setSavingKey('');
     }
   };
 
@@ -144,7 +160,10 @@ export default function ChatPanel() {
   return (
     <div className="chat-panel">
       <div className="chat-header">
-        <span className="chat-title">Agent</span>
+        <div className="chat-header-left">
+          <span className="chat-title">Agent</span>
+          <span className="chat-provider-badge">{PROVIDER_LABELS[activeProvider]}</span>
+        </div>
         <button
           className="chat-settings-btn"
           onClick={() => setShowSettings((s) => !s)}
@@ -159,39 +178,61 @@ export default function ChatPanel() {
 
       {showSettings && (
         <div className="chat-settings">
-          <p className="chat-settings-label">Anthropic API Key</p>
-          {keys.filter((k) => k.provider === 'anthropic').map((k) => (
-            <div key={k.provider} className="chat-key-row">
-              <span className="chat-key-hint">sk-...{k.key_hint}</span>
-              <button className="chat-key-remove chat-key-remove--neutral" onClick={() => removeKey(k.provider)}>
-                Remove
+          <p className="chat-settings-label">Active Provider</p>
+          <div className="chat-provider-toggle">
+            {['anthropic', 'openai'].map((p) => (
+              <button
+                key={p}
+                className={activeProvider === p ? 'active' : ''}
+                onClick={() => handleProviderChange(p)}
+              >
+                {PROVIDER_LABELS[p]}
               </button>
-            </div>
-          ))}
-          {!hasKey && (
-            <>
-              <div className="chat-key-input-row">
-                <input
-                  className="chat-key-input"
-                  type="password"
-                  placeholder="sk-ant-..."
-                  value={newKey}
-                  onChange={(e) => setNewKey(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && saveKey()}
-                />
-                <button
-                  className="chat-key-save"
-                  onClick={saveKey}
-                  disabled={savingKey || !newKey.trim()}
-                >
-                  {savingKey ? '...' : 'Save'}
-                </button>
+            ))}
+          </div>
+
+          {['anthropic', 'openai'].map((p) => {
+            const saved = keyFor(p);
+            const newVal = p === 'anthropic' ? newAnthropicKey : newOpenAiKey;
+            const setNewVal = p === 'anthropic' ? setNewAnthropicKey : setNewOpenAiKey;
+            return (
+              <div key={p} className="chat-key-section">
+                <p className="chat-settings-label">{PROVIDER_LABELS[p]} Key</p>
+                {saved ? (
+                  <div className="chat-key-row">
+                    <span className="chat-key-hint">sk-...{saved.key_hint}</span>
+                    <button className="chat-key-remove chat-key-remove--neutral" onClick={() => removeKey(p)}>
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="chat-key-input-row">
+                      <input
+                        className="chat-key-input"
+                        type="password"
+                        placeholder={PROVIDER_PLACEHOLDERS[p]}
+                        value={newVal}
+                        onChange={(e) => setNewVal(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && saveKey(p, newVal)}
+                      />
+                      <button
+                        className="chat-key-save"
+                        onClick={() => saveKey(p, newVal)}
+                        disabled={savingKey === p || !newVal.trim()}
+                      >
+                        {savingKey === p ? '...' : 'Save'}
+                      </button>
+                    </div>
+                    {keyError[p] && <p className="chat-key-error">{keyError[p]}</p>}
+                  </>
+                )}
               </div>
-              {keyError && <p className="chat-key-error">{keyError}</p>}
-            </>
-          )}
+            );
+          })}
+
           <p className="chat-settings-note">
-            Your key is encrypted at rest and never returned to the browser.
+            Keys are encrypted at rest and never returned to the browser.
           </p>
           {messages.length > 0 && (
             <button className="chat-key-remove chat-key-remove--neutral" onClick={clearConversation}>

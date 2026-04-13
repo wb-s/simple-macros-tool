@@ -1,6 +1,7 @@
 import json
 import anthropic
-from app.ai.tools import TOOL_DEFINITIONS, execute_tool
+import openai
+from app.ai.tools import TOOL_DEFINITIONS, OPENAI_TOOL_DEFINITIONS, execute_tool
 from app.ai.history import get_history
 
 SYSTEM_PROMPT = """You are a helpful fitness and nutrition assistant with access to the user's workout and meal logs.
@@ -83,5 +84,106 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
             })
 
         messages.append({"role": "user", "content": tool_results})
+
+    yield "data: [DONE]\n\n"
+
+
+async def stream_openai_chat(api_key: str, user_id: str, message: str):
+    """
+    Async generator that yields SSE-formatted strings using the OpenAI API.
+
+    Same agentic loop as stream_anthropic_chat but adapted for OpenAI's message
+    format: system message goes in the messages array, tool results use role "tool",
+    and tool call arguments are accumulated across streaming delta chunks.
+    """
+    client = openai.AsyncOpenAI(api_key=api_key)
+
+    history_rows = await get_history(user_id)
+    prior = [
+        {"role": r["role"], "content": r["content"]}
+        for r in history_rows
+        if r["role"] in ("user", "assistant")
+    ]
+    while prior and prior[-1]["role"] == "user":
+        prior.pop()
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + prior + [{"role": "user", "content": message}]
+
+    iterations = 0
+    while True:
+        stream = await client.chat.completions.create(
+            model="gpt-4o",
+            max_tokens=4096,
+            messages=messages,
+            tools=OPENAI_TOOL_DEFINITIONS,
+            stream=True,
+        )
+
+        finish_reason = None
+        accumulated_text: list[str] = []
+        tool_calls_acc: dict[int, dict] = {}  # index -> {id, name, arguments}
+
+        async for chunk in stream:
+            choice = chunk.choices[0]
+            delta = choice.delta
+
+            if delta.content:
+                accumulated_text.append(delta.content)
+                yield f"data: {json.dumps({'type': 'text', 'content': delta.content})}\n\n"
+
+            if delta.tool_calls:
+                for tc_delta in delta.tool_calls:
+                    idx = tc_delta.index
+                    if idx not in tool_calls_acc:
+                        tool_calls_acc[idx] = {
+                            "id": tc_delta.id,
+                            "name": tc_delta.function.name if tc_delta.function else "",
+                            "arguments": "",
+                        }
+                    if tc_delta.function and tc_delta.function.arguments:
+                        tool_calls_acc[idx]["arguments"] += tc_delta.function.arguments
+
+            if choice.finish_reason:
+                finish_reason = choice.finish_reason
+
+        if finish_reason != "tool_calls":
+            break
+
+        iterations += 1
+        if iterations >= _MAX_TOOL_ITERATIONS:
+            yield f"data: {json.dumps({'type': 'text', 'content': ' [tool call limit reached]'})}\n\n"
+            break
+
+        tool_calls_list = [
+            {
+                "id": tool_calls_acc[i]["id"],
+                "type": "function",
+                "function": {
+                    "name": tool_calls_acc[i]["name"],
+                    "arguments": tool_calls_acc[i]["arguments"],
+                },
+            }
+            for i in sorted(tool_calls_acc.keys())
+        ]
+
+        messages.append({
+            "role": "assistant",
+            "content": "".join(accumulated_text) or None,
+            "tool_calls": tool_calls_list,
+        })
+
+        for tc in tool_calls_list:
+            tool_name = tc["function"]["name"]
+            try:
+                tool_input = json.loads(tc["function"]["arguments"])
+            except json.JSONDecodeError:
+                tool_input = {}
+            yield f"data: {json.dumps({'type': 'tool_call', 'tool': tool_name})}\n\n"
+            result = await execute_tool(user_id, tool_name, tool_input)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc["id"],
+                "content": json.dumps(result),
+            })
 
     yield "data: [DONE]\n\n"

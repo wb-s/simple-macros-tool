@@ -75,6 +75,21 @@ TOOL_DEFINITIONS = [
 ]
 
 
+# OpenAI function-calling format derived from TOOL_DEFINITIONS.
+# Anthropic uses `input_schema`; OpenAI wraps with `type: function` and uses `parameters`.
+OPENAI_TOOL_DEFINITIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": t["name"],
+            "description": t["description"],
+            "parameters": t["input_schema"],
+        },
+    }
+    for t in TOOL_DEFINITIONS
+]
+
+
 async def execute_tool(user_id: str, tool_name: str, tool_input: dict) -> dict:
     uid = uuid.UUID(user_id)
     if tool_name == "get_workspaces":

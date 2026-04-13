@@ -72,11 +72,11 @@ export const api = {
   clearMessages: () => req('POST', '/ai/messages/clear'),
 };
 
-export async function streamChat(message, onChunk, onDone, onError) {
+export async function streamChat(message, provider, onChunk, onDone, onError) {
   const res = await fetch(`${BASE}/ai/chat`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, provider }),
   });
   if (!res.ok) {
     const text = await res.text();
