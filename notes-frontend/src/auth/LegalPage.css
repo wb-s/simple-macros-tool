@@ -1,5 +1,7 @@
 .legal-page {
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
   background: #f9fafb;
   padding: 40px 16px 80px;
 }
