@@ -8,7 +8,7 @@ export default function TermsPage() {
         <h1 className="legal-title">Terms of Service</h1>
         <p className="legal-meta"><strong>Effective Date:</strong> April 12, 2026</p>
 
-        <p>Welcome to Underground Studios ("Company," "we," "our," or "us"). These Terms govern your use of our services ("Service").</p>
+        <p>Welcome to Macros App by Underground Studios ("Company," "we," "our," or "us"). These Terms govern your use of our services ("Service").</p>
         <p>By using the Service, you agree to these Terms.</p>
 
         <h2>1. Description of Service</h2>
