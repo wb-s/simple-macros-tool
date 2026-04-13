@@ -104,6 +104,14 @@ cd notes-frontend && npm run dev
 | content | TEXT | |
 | created_at | TIMESTAMPTZ | |
 
+### `user_agreements`
+| Column | Type | Notes |
+|---|---|---|
+| user_id | UUID | PK + FK → auth.users, CASCADE |
+| tos_version | TEXT | Version string of accepted ToS (e.g. `"2026-04-12"`) |
+| privacy_version | TEXT | Version string of accepted Privacy Policy |
+| accepted_at | TIMESTAMPTZ | When acceptance was recorded |
+
 ---
 
 ## Entry Data Structures
@@ -209,3 +217,4 @@ All tool queries are scoped to the authenticated user — `user_id` is injected 
 | 010_chat_messages.sql | `chat_messages` table |
 | 011_chat_cleared_at.sql | `chat_cleared_at` on `user_settings` |
 | 012_health_metrics.sql | Replaces scalar `body_weight` with `health_metrics` JSONB |
+| 013_user_agreements.sql | `user_agreements` table — tracks ToS/Privacy Policy acceptance per user |

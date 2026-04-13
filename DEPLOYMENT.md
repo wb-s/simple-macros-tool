@@ -45,6 +45,10 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
 
    **011** adds `chat_cleared_at` column to `user_settings`. Tracks when a user last cleared their conversation — messages older than this timestamp are hidden from the history response but retained in the database.
 
+   - Paste and run `noteentries-api/app/db/migrations/013_user_agreements.sql`
+
+   **013** creates the `user_agreements` table for tracking ToS and Privacy Policy acceptance per user. One row per user (upserted on re-acceptance). Stores `tos_version` and `privacy_version` as date strings — bumping either in `config.py` triggers re-acceptance for all users on next login.
+
 5. Run migration **012** via psql or SQL Editor (no `auth.users` dependency):
    ```bash
    PGPASSWORD=<password> psql \
@@ -213,6 +217,10 @@ No code change required — this was intentionally left at the infrastructure la
 - [ ] Switch to "Own key" → save an API key → confirm `sk-...xxxx` appears → send a message → confirm response streams
 - [ ] Ask a question about your data (e.g. "What did I eat this week?") → confirm the assistant fetches and cites real entries
 - [ ] Confirm the header badge updates when switching providers
+- [ ] Open `/terms` and `/privacy` — confirm pages load without auth and are scrollable
+- [ ] Register a new account — confirm the ToS/Privacy checkbox is present and blocks submission if unchecked
+- [ ] Log in with an existing account — confirm the agreement gate modal appears (since no acceptance is recorded yet) and disappears after clicking "I agree — continue"
+- [ ] Open account menu (click email) → confirm "Terms of Service" and "Privacy Policy" links appear at the bottom
 
 ---
 

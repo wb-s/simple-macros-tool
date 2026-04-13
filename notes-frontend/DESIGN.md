@@ -207,6 +207,27 @@ Clicking anywhere in the chat body focuses the chat input. Desktop only — skip
 
 ---
 
+## Legal Agreements (ToS + Privacy Policy)
+
+### Agreement Gate
+On every login, `AgreementGate` (`src/auth/AgreementGate.jsx`) calls `GET /agreements/status`. If `accepted: false` is returned, a full-screen overlay modal is rendered on top of the app. The modal cannot be dismissed — users must click "I agree — continue" to proceed. On accept, `POST /agreements/accept` is called and the gate unmounts.
+
+The gate fails open on network error — a failed status check does not block the user.
+
+### Re-acceptance on Policy Updates
+Bumping `TOS_VERSION` or `PRIVACY_VERSION` in `noteentries-api/app/core/config.py` (date strings, e.g. `"2026-09-01"`) causes every existing user to see the gate modal on their next login. The backend compares the stored version on the user's `user_agreements` row against the live config values — any mismatch → `accepted: false`.
+
+### Registration Checkbox
+The register form in `AuthPage.jsx` includes a required agreement checkbox with links to `/terms` and `/privacy`. Submission is blocked if unchecked (both client-side state check and error message).
+
+### Static Legal Pages
+`/terms` and `/privacy` are publicly accessible — no auth required. They are handled as early returns in `App.jsx` before any auth check (same pattern as `/reset-password`). Both pages use `position: fixed; inset: 0; overflow-y: auto` to escape the global `overflow: hidden` on `#root`.
+
+### Footer Links
+"Terms of Service" and "Privacy Policy" links appear at the bottom of the account popup menu (email click → menu), separated from the account actions by a thin divider.
+
+---
+
 ## New User Provisioning
 When a user registers for the first time, two default workspaces are created automatically:
 - **Meals** — with one empty note named for the current month and year (e.g. "March 2026")
