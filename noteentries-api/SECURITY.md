@@ -88,6 +88,22 @@ The `provider` path parameter was an unvalidated plain `str`. While the underlyi
 
 ---
 
+## Phase 6 — Legal Agreements Hardening (2026-04-13)
+
+### 17. Rate limits added to agreement endpoints
+**File:** `app/api/agreements.py`
+
+`GET /agreements/status` and `POST /agreements/accept` were added without rate limiting. Added `@limiter.limit("30/minute")` to the status check and `@limiter.limit("10/minute")` to the accept endpoint, consistent with the rest of the API. Both are keyed on JWT `sub` via the shared `slowapi` limiter.
+
+### 18. Agreement gate is client-side only — known limitation
+**File:** `notes-frontend/src/auth/AgreementGate.jsx`
+
+The `AgreementGate` component blocks access in the UI but does not prevent a user from calling the backend API directly without accepting. All user data endpoints are still protected by JWT auth and RLS — the gate enforces legal acceptance, not data access control. For this app's threat model (authenticated personal app, no public API surface), this is acceptable. If stricter enforcement is needed in future, a FastAPI middleware that checks `user_agreements` on every authenticated request would enforce it server-side.
+
+The gate intentionally fails open on network error (`setAccepted(true)`) — a transient API outage should not permanently block users from their own data. This is a deliberate UX/security trade-off.
+
+---
+
 ## Phase 4 — AI Assistant Hardening (2026-04-08)
 
 ### 13. `get_entries` final query scoped by `user_id`

@@ -1,8 +1,9 @@
 import logging
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 
 from app.auth.dependencies import get_current_user
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.db.pool import get_conn
 
 logger = logging.getLogger(__name__)
@@ -11,7 +12,9 @@ router = APIRouter(prefix="/agreements", tags=["agreements"])
 
 
 @router.get("/status")
+@limiter.limit("30/minute")
 async def get_agreement_status(
+    request: Request,
     user_id: str = Depends(get_current_user),
 ):
     """
@@ -40,7 +43,9 @@ async def get_agreement_status(
 
 
 @router.post("/accept", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
 async def accept_agreements(
+    request: Request,
     user_id: str = Depends(get_current_user),
 ):
     """
