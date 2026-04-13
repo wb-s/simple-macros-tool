@@ -16,7 +16,7 @@ A fitness and nutrition tracking app. Users log workouts and meals as free-form 
 | Auth provider | Supabase Auth (JWT) |
 | Database | PostgreSQL (Supabase), two DBs: `noteentries` + `auth_billing` |
 | Parse queue | Redis + ARQ (async job worker) |
-| AI assistant | Anthropic Claude API or OpenAI API (user-supplied key, provider selectable per session) |
+| AI assistant | Anthropic Claude API or OpenAI API — app-provided keys (server-side) or user-supplied own keys; provider and key source selectable per session |
 | Deployment | Railway |
 
 ## How to Run
@@ -158,11 +158,12 @@ Entry type is detected automatically: presence of any meal-time label (Morning, 
 ## AI Assistant
 
 ### Architecture
-- User stores their own API key per provider (Fernet-encrypted in `user_ai_keys`). Supported providers: `"anthropic"` (Claude) and `"openai"` (ChatGPT).
-- Active provider is selected in the frontend and passed as `provider` in the chat request body. Persisted in `localStorage`.
+- Two key sources per provider: **app-provided** (server-side env vars, no user key required) and **own key** (user-supplied, Fernet-encrypted in `user_ai_keys`). Supported providers: `"anthropic"` (Claude) and `"openai"` (ChatGPT).
+- Active provider and key source are selected in the frontend and persisted in `localStorage`. Key source determines which endpoint is called.
+- Two chat endpoints: `POST /ai/chat` (own key, 20/hour) and `POST /ai/chat/app` (app key, 5/hour).
 - Chat endpoint streams SSE via an agentic loop (`app/ai/providers.py`) — separate implementations for Anthropic and OpenAI, same shared system prompt and tool set.
 - Models: `claude-sonnet-4-6` (Anthropic), `gpt-4o` (OpenAI)
-- Chat history persisted in `chat_messages`; provider-agnostic (shared across both providers); soft-cleared via `chat_cleared_at`
+- Chat history persisted in `chat_messages`; provider-agnostic (shared across both providers and key sources); soft-cleared via `chat_cleared_at`
 - Prior conversation history (user + assistant turns) is loaded from the DB and passed into every API call, giving the model full multi-turn context
 - Tool call loop is capped at 15 iterations per request to prevent runaway API usage
 

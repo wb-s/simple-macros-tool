@@ -2,8 +2,9 @@
 
 Phase 1: BYO API key + read-only tool set + streaming chat panel.
 Phase 2: OpenAI (ChatGPT) support added alongside Anthropic. Users can save keys for both providers and select which one is active.
+Phase 3: App-provided keys. The app supplies its own API keys server-side so users can chat without bringing their own. Users choose between app-provided and own-key per provider. App-key requests are rate-limited more aggressively (5/hour vs 20/hour for own-key).
 
-Users bring their own API key (Anthropic or OpenAI). All AI calls are proxied through the backend — the key is encrypted at rest and never returned to the browser. The assistant reads the user's workspace, note, and entry data through a narrow tool layer; it has no direct database access.
+Users can use the app's built-in API keys or bring their own. All AI calls are proxied through the backend — keys are never returned to the browser. The assistant reads the user's workspace, note, and entry data through a narrow tool layer; it has no direct database access.
 
 ---
 
@@ -12,10 +13,13 @@ Users bring their own API key (Anthropic or OpenAI). All AI calls are proxied th
 ```
 Browser (ChatPanel)
     │
-    │  POST /ai/chat  { message, provider }  (Supabase JWT)
+    │  POST /ai/chat      { message, provider }  ← own-key path  (20/hour)
+    │  POST /ai/chat/app  { message, provider }  ← app-key path  (5/hour)
+    │  (Supabase JWT)
     ▼
 noteentries-api (FastAPI)
-    │  decrypt key from user_ai_keys for selected provider
+    │  own-key: decrypt from user_ai_keys
+    │  app-key: read APP_ANTHROPIC_API_KEY / APP_OPENAI_API_KEY from env
     │  build tool definitions (Anthropic or OpenAI format)
     ▼
 Anthropic API  ─┐
@@ -27,7 +31,7 @@ OpenAI API     ─┘
 Browser (tokens appear in real time)
 ```
 
-The browser sends the user's message, the selected provider, and their Supabase session JWT — nothing else. The API key for the selected provider is decrypted server-side and passed directly to the appropriate SDK; it never appears in any HTTP response.
+The browser sends the user's message, provider, and Supabase JWT — nothing else. Keys are never returned to the browser in any response.
 
 ---
 
@@ -77,7 +81,8 @@ The browser sends the user's message, the selected provider, and their Supabase 
 | `app/ai/providers.py` | Streaming providers for both Anthropic (`stream_anthropic_chat`) and OpenAI (`stream_openai_chat`). Both drive the same agentic loop: stream text → execute tool calls → continue until stop. Shared `SYSTEM_PROMPT`. |
 | `app/ai/service.py` | Key CRUD (store, list, delete, decrypt). Validates keys with a cheap test call before saving — dispatches to `_validate_anthropic_key` or `_validate_openai_key` by provider. |
 | `app/ai/history.py` | Chat message persistence. `save_message`, `get_history` (filters by `chat_cleared_at`), `clear_history` (upserts timestamp). History is provider-agnostic — shared across both providers. |
-| `app/api/ai.py` | HTTP router. Key management endpoints + SSE chat endpoint (rate-limited 20/hour per user) + message history endpoints. Chat endpoint dispatches to the correct provider stream function based on `body.provider`. |
+| `app/api/ai.py` | HTTP router. Key management endpoints + two SSE chat endpoints (`/chat` own-key 20/hour, `/chat/app` app-key 5/hour) + message history endpoints. Shared `_stream_response()` helper used by both. |
+| `app/core/config.py` | `APP_ANTHROPIC_API_KEY` and `APP_OPENAI_API_KEY` — optional env vars for app-provided keys. Empty string default; no prod requirement (app functions without them, own-key still works). |
 
 ### Tools (Phase 1 — read-only)
 
@@ -97,7 +102,8 @@ The assistant always fetches real data before answering. It cannot access any ot
 | `POST` | `/ai/keys` | Store a new provider key — body: `{ provider: "anthropic" \| "openai", api_key }`. Validates before saving. |
 | `GET` | `/ai/keys` | List configured providers — returns hint only, no raw key |
 | `DELETE` | `/ai/keys/{provider}` | Remove a key |
-| `POST` | `/ai/chat` | SSE streaming chat — body: `{ message, provider?: "anthropic" \| "openai" }`. Rate-limited 20/hour. |
+| `POST` | `/ai/chat` | SSE streaming chat using the user's own stored key. Body: `{ message, provider }`. Rate-limited 20/hour. |
+| `POST` | `/ai/chat/app` | SSE streaming chat using the app's server-side key. Body: `{ message, provider }`. Rate-limited 5/hour. Returns 400 if the app key for the requested provider is not configured. |
 | `GET` | `/ai/messages` | Fetch message history (last 100, filtered by `chat_cleared_at`) |
 | `POST` | `/ai/messages/clear` | Set `chat_cleared_at = NOW()` — hides history without deleting rows |
 
@@ -120,18 +126,18 @@ The frontend reads each chunk as it arrives and appends text to the message bubb
 
 **`ChatPanel.jsx`** — four states:
 
-1. **Empty / no key** — placeholder with a "Set up API key →" button
+1. **Empty / no key** — placeholder with a "Set up API key →" button (only shown when key source is "Own key" and no key is saved; "App provided" is always considered ready)
 2. **Settings drawer** — gear icon in header opens the settings panel containing:
    - **Provider toggle** (Claude / ChatGPT) — selects the active provider, persisted in `localStorage`
-   - **Anthropic key section** — shows `sk-...xxxx` hint + Remove if saved, or an input to add one
-   - **OpenAI key section** — same pattern
+   - **Key source toggle** (App provided / Own key) — per provider, persisted in `localStorage`
+   - **Own key section** — only shown when "Own key" is selected; shows `sk-...xxxx` hint + Remove if saved, or an input to add one. Only the active provider's key is shown.
    - **Clear conversation** button (shown when history exists)
 3. **Conversation** — user messages right-aligned (dark), assistant messages left-aligned (grey), tool call indicators, auto-scroll. History is loaded from the backend on mount and persists across reloads.
 4. **Streaming** — input disabled, blinking cursor at end of in-progress assistant message.
 
 The header shows a faint provider badge ("Claude" or "ChatGPT") next to the "Agent" title so the active provider is always visible without opening settings.
 
-`hasKey` checks only the active provider's key — the chat input is disabled if the selected provider has no saved key, even if the other provider does.
+`hasKey`: `"app"` key source is always true; `"own"` checks whether the user has a saved key for the active provider. Both `activeProvider` and `keySource` are persisted in `localStorage`.
 
 **Message persistence:** Every user message, assistant response, and tool call event is saved to `chat_messages` server-side during the stream. The frontend loads history via `GET /ai/messages` on mount. `dbRowsToMessages()` reconstructs the frontend message format, grouping consecutive `tool_call` rows into the `toolCalls` array of the following assistant message.
 
@@ -142,7 +148,7 @@ The header shows a faint provider badge ("Claude" or "ChatGPT") next to the "Age
 **`api.js`** additions:
 - `api.listAiKeys()` / `api.storeAiKey(provider, key)` / `api.deleteAiKey(provider)` — key management
 - `api.getMessages()` / `api.clearMessages()` — history and clear
-- `streamChat(message, provider, onChunk, onDone, onError)` — streams the chat response using `fetch` + `ReadableStream`. Passes `provider` in the request body. Uses the same Supabase JWT as all other API calls.
+- `streamChat(message, provider, keySource, onChunk, onDone, onError)` — routes to `/ai/chat/app` or `/ai/chat` based on `keySource`. Uses the same Supabase JWT as all other API calls.
 
 ---
 
@@ -161,17 +167,21 @@ Migration `011_chat_cleared_at.sql` is a plain `ALTER TABLE` — run in SQL Edit
 3. Paste and run `noteentries-api/app/db/migrations/010_chat_messages.sql`
 4. Paste and run `noteentries-api/app/db/migrations/011_chat_cleared_at.sql`
 
-### Step 2 — Add environment variable
+### Step 2 — Add environment variables
 
-Add `AI_KEY_ENCRYPTION_SECRET` to both the **API service** and the **arq worker** in Railway:
+Add the following to the **API service** in Railway (the worker only needs `AI_KEY_ENCRYPTION_SECRET`):
 
-| Variable | Value |
-|----------|-------|
-| `AI_KEY_ENCRYPTION_SECRET` | A long random string (32+ chars). Generate with `openssl rand -hex 32`. |
+| Variable | Service | Value |
+|----------|---------|-------|
+| `AI_KEY_ENCRYPTION_SECRET` | API + Worker | A long random string (32+ chars). Generate with `openssl rand -hex 32`. |
+| `APP_ANTHROPIC_API_KEY` | API only | Your Anthropic API key for app-provided access. Optional — omit to disable app-provided Claude. |
+| `APP_OPENAI_API_KEY` | API only | Your OpenAI API key for app-provided access. Optional — omit to disable app-provided ChatGPT. |
 
-> **Keep this secret.** It is used to encrypt and decrypt every user's stored API key. If it changes, all existing stored keys become unreadable and users will need to re-enter them. Back it up alongside your other Railway secrets.
+> **Keep `AI_KEY_ENCRYPTION_SECRET` secret.** If it changes, all existing stored user keys become unreadable. Back it up alongside your other Railway secrets.
 
-> The worker does not use this variable directly, but it loads the same `config.py` which enforces the prod validator — so the var must be set or the worker will refuse to start.
+> `APP_ANTHROPIC_API_KEY` and `APP_OPENAI_API_KEY` are optional — the app works without them and own-key users are unaffected. If a user selects "App provided" and the key isn't set, they receive a clear error.
+
+> The worker does not use the app key vars directly, but it loads the same `config.py` which enforces the prod validator — `AI_KEY_ENCRYPTION_SECRET` must be set or the worker will refuse to start.
 
 ### Step 3 — Redeploy
 
@@ -200,7 +210,7 @@ Redeploy the API service and worker after adding the env var. The `anthropic` an
 - **Key never leaves the server.** The Anthropic API key is decrypted in memory on the backend and passed directly to the Anthropic SDK. It is not present in any HTTP response, log line, or browser context.
 - **User_id from JWT only.** Every tool executor derives the user's identity from the verified Supabase JWT (`get_current_user` dependency), never from model output. Claude cannot request another user's data even if it tries.
 - **Prompt injection defense.** The system prompt clearly separates the assistant's role from user data. Tool descriptions are narrow and explicit. Backend authorization is independent of the prompt — a malicious entry cannot grant the model new capabilities.
-- **Rate limiting.** The `/ai/chat` endpoint is limited to 20 requests/hour per user via `slowapi`, the same rate limiting library used across the rest of the API.
+- **Rate limiting.** Own-key chat (`/ai/chat`) is limited to 20 requests/hour per user. App-key chat (`/ai/chat/app`) is limited to 5/hour — tighter because the app is paying for those tokens. Both are enforced via `slowapi` keyed on the JWT `sub`.
 - **Key validation on save.** A cheap test call is made to the appropriate provider before a key is stored. Broken keys are rejected immediately with a 400. Anthropic uses `claude-haiku-4-5-20251001`; OpenAI uses `gpt-4o-mini`.
 - **Cascade delete.** `user_ai_keys.user_id` has `ON DELETE CASCADE` — keys are wiped automatically when an account is deleted, consistent with migration 007.
 
@@ -211,8 +221,14 @@ Redeploy the API service and worker after adding the env var. The `anthropic` an
 - ~~Second provider (OpenAI) + provider abstraction layer~~ ✓
 - ~~BYO key for OpenAI in addition to Anthropic~~ ✓
 
-## Phase 3 (future)
+## Phase 3 (complete)
 
+- ~~App-provided keys (server-side) with stricter rate limit~~ ✓
+- ~~Provider + key source selection in frontend~~ ✓
+
+## Phase 4 (future)
+
+- Entitlement gate on app-provided key access (billing integration)
 - Write tools with confirmation flow (`add_meal_entry`, `add_workout_entry`, `edit_entry`, `delete_entry`)
 - Analytics tools (`compare_weeks`, `summarize_progress`, `suggest_targets`)
 - Per-provider chat history (currently shared)

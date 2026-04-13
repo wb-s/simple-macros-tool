@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from app.auth.dependencies import get_current_user
+from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.ai import service
 from app.ai.schemas import StoreKeyRequest, KeyOut, ChatRequest
@@ -63,22 +64,45 @@ async def chat(
     body: ChatRequest,
     user_id: str = Depends(get_current_user),
 ):
+    """Own-key chat — uses the user's stored API key. Rate limit: 20/hour."""
     api_key = await service.get_decrypted_key(user_id, body.provider)
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"No {body.provider} API key configured.",
         )
+    return _stream_response(api_key, body.provider, body.message, user_id)
 
-    stream_fn = stream_anthropic_chat if body.provider == "anthropic" else stream_openai_chat
 
-    await history.save_message(user_id, "user", body.message)
+@router.post("/chat/app")
+@limiter.limit("5/hour")
+async def chat_app(
+    request: Request,
+    body: ChatRequest,
+    user_id: str = Depends(get_current_user),
+):
+    """App-key chat — uses the app's server-side API key. Rate limit: 5/hour."""
+    app_key = (
+        settings.APP_ANTHROPIC_API_KEY
+        if body.provider == "anthropic"
+        else settings.APP_OPENAI_API_KEY
+    )
+    if not app_key:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="App AI access is not configured. Use your own key instead.",
+        )
+    return _stream_response(app_key, body.provider, body.message, user_id)
+
+
+def _stream_response(api_key: str, provider: str, message: str, user_id: str) -> StreamingResponse:
+    stream_fn = stream_anthropic_chat if provider == "anthropic" else stream_openai_chat
 
     async def event_stream():
+        await history.save_message(user_id, "user", message)
         assistant_text = []
         try:
-            async for chunk in stream_fn(api_key, user_id, body.message):
-                # Parse the SSE line to extract the event payload for saving
+            async for chunk in stream_fn(api_key, user_id, message):
                 if chunk.startswith("data: ") and chunk.strip() != "data: [DONE]":
                     try:
                         event = json.loads(chunk[6:])

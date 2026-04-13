@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     SUPABASE_URL: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
     AI_KEY_ENCRYPTION_SECRET: str = ""
+    APP_ANTHROPIC_API_KEY: str = ""
+    APP_OPENAI_API_KEY: str = ""
 
     @model_validator(mode="after")
     def check_prod_requirements(self) -> "Settings":

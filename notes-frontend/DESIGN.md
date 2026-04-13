@@ -185,12 +185,17 @@ The migration also cleans up any orphaned rows from previously deleted accounts 
 ## Agent Panel (Chat Assistant)
 
 ### Provider Selection
-Users can save keys for both Anthropic (Claude) and OpenAI (ChatGPT). A segmented toggle in the settings drawer selects the active provider. The selection is persisted in `localStorage` and displayed as a faint badge ("Claude" / "ChatGPT") in the panel header so the active provider is always visible.
+Users select the active provider (Claude / ChatGPT) via a segmented toggle in the settings drawer. The selection is persisted in `localStorage` and shown as a faint badge in the panel header.
 
-Only one provider is used at a time — the chat input is disabled if the active provider has no saved key, even if the other provider does.
+### Key Source Selection
+Per provider, users choose between **App provided** (uses the app's server-side API key, no key required from the user) and **Own key** (uses the user's own saved key). Selection is persisted in `localStorage` alongside the provider preference.
+
+When "App provided" is selected the own-key section collapses entirely. When "Own key" is selected, only the active provider's key input/hint is shown — not both providers at once.
+
+`hasKey` is always true when "App provided" is active. When "Own key" is active, `hasKey` checks whether a key is saved for the active provider. The chat input is disabled only when `hasKey` is false.
 
 ### AI Key Management
-Each provider has its own key section in the settings drawer. The input form is shown when no key is saved for that provider. Once saved, it is replaced by the `sk-...xxxx` hint and a Remove button. The backend enforces one key per provider via upsert (`ON CONFLICT (user_id, provider) DO UPDATE`), so saving a new key for a provider overwrites the old one.
+The own-key input is only shown when the user selects "Own key" for the active provider. Once saved, the input is replaced by the `sk-...xxxx` hint and a Remove button. The backend enforces one key per provider via upsert (`ON CONFLICT (user_id, provider) DO UPDATE`), so saving a new key for a provider overwrites the old one.
 
 ### Chat History Persistence
 Messages are saved to the `chat_messages` table server-side during the stream — user message on request arrival, tool call events as they fire, assistant message on stream completion. History is loaded via `GET /ai/messages` on mount and survives page reloads.
