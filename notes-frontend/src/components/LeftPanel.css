@@ -398,6 +398,30 @@
   border-color: #9ca3af;
 }
 
+.footer-legal-links {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 4px;
+}
+
+.footer-legal-link {
+  font-size: 10px;
+  color: #9ca3af;
+  text-decoration: none;
+}
+
+.footer-legal-link:hover {
+  color: #6b7280;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.footer-legal-sep {
+  font-size: 10px;
+  color: #d1d5db;
+}
+
 .footer-delete-btn {
   flex-shrink: 0;
   padding: 3px 8px;

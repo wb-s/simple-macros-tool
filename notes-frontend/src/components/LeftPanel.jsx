@@ -245,6 +245,11 @@ export default function LeftPanel({
           <button className="footer-signout-btn" onClick={onSignOut} title="Sign out">
             Sign out
           </button>
+          <div className="footer-legal-links">
+            <a href="/terms" target="_blank" rel="noopener noreferrer" className="footer-legal-link">Terms</a>
+            <span className="footer-legal-sep">·</span>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" className="footer-legal-link">Privacy</a>
+          </div>
         </div>
       )}
     </div>

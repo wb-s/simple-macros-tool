@@ -7,6 +7,9 @@ import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import AuthPage from './auth/AuthPage.jsx';
 import ResetPasswordPage from './auth/ResetPasswordPage.jsx';
+import AgreementGate from './auth/AgreementGate.jsx';
+import TermsPage from './auth/TermsPage.jsx';
+import PrivacyPage from './auth/PrivacyPage.jsx';
 import './App.css';
 
 const makeLine = (text = '') => ({
@@ -51,9 +54,15 @@ export default function App() {
   // available before any child component effects fire their API calls.
   setAuthToken(session?.access_token ?? null);
 
-  // ── Password reset route ─────────────────────────────────────────────────
+  // ── Static/public routes (no auth required) ──────────────────────────────
   if (window.location.pathname === '/reset-password') {
     return <ResetPasswordPage />;
+  }
+  if (window.location.pathname === '/terms') {
+    return <TermsPage />;
+  }
+  if (window.location.pathname === '/privacy') {
+    return <PrivacyPage />;
   }
 
   // ── Waiting for auth to initialize ───────────────────────────────────────
@@ -67,7 +76,7 @@ export default function App() {
     return <AuthPage />;
   }
 
-  return <AppShell
+  return <AgreementGate><AppShell
     user={user}
     signOut={signOut}
     deleteAccount={deleteAccount}
@@ -91,7 +100,7 @@ export default function App() {
     noteDataRef={noteDataRef}
     saveTimerRef={saveTimerRef}
     isMobile={isMobile}
-  />;
+  /></AgreementGate>;
 }
 
 // Separated so hooks don't violate rules-of-hooks with early returns above
