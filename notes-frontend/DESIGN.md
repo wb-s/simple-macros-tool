@@ -184,8 +184,13 @@ The migration also cleans up any orphaned rows from previously deleted accounts 
 
 ## Agent Panel (Chat Assistant)
 
+### Provider Selection
+Users can save keys for both Anthropic (Claude) and OpenAI (ChatGPT). A segmented toggle in the settings drawer selects the active provider. The selection is persisted in `localStorage` and displayed as a faint badge ("Claude" / "ChatGPT") in the panel header so the active provider is always visible.
+
+Only one provider is used at a time — the chat input is disabled if the active provider has no saved key, even if the other provider does.
+
 ### AI Key Management
-The API key input form is only shown when no key is saved. Once a key is stored it is replaced by the `sk-...xxxx` hint and a Remove button. Removing the key brings the input form back. This prevents the form from implying a second key can be added alongside an existing one — the backend enforces one key per provider via upsert (`ON CONFLICT (user_id, provider) DO UPDATE`).
+Each provider has its own key section in the settings drawer. The input form is shown when no key is saved for that provider. Once saved, it is replaced by the `sk-...xxxx` hint and a Remove button. The backend enforces one key per provider via upsert (`ON CONFLICT (user_id, provider) DO UPDATE`), so saving a new key for a provider overwrites the old one.
 
 ### Chat History Persistence
 Messages are saved to the `chat_messages` table server-side during the stream — user message on request arrival, tool call events as they fire, assistant message on stream completion. History is loaded via `GET /ai/messages` on mount and survives page reloads.

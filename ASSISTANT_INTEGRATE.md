@@ -1,8 +1,9 @@
 # AI Assistant Integration
 
 Phase 1: BYO API key + read-only tool set + streaming chat panel.
+Phase 2: OpenAI (ChatGPT) support added alongside Anthropic. Users can save keys for both providers and select which one is active.
 
-Users bring their own Anthropic API key. All AI calls are proxied through the backend — the key is encrypted at rest and never returned to the browser. The assistant reads the user's workspace, note, and entry data through a narrow tool layer; it has no direct database access.
+Users bring their own API key (Anthropic or OpenAI). All AI calls are proxied through the backend — the key is encrypted at rest and never returned to the browser. The assistant reads the user's workspace, note, and entry data through a narrow tool layer; it has no direct database access.
 
 ---
 
@@ -11,20 +12,22 @@ Users bring their own Anthropic API key. All AI calls are proxied through the ba
 ```
 Browser (ChatPanel)
     │
-    │  POST /ai/chat  (Supabase JWT)
+    │  POST /ai/chat  { message, provider }  (Supabase JWT)
     ▼
 noteentries-api (FastAPI)
-    │  decrypt key from user_ai_keys
-    │  build tool definitions
+    │  decrypt key from user_ai_keys for selected provider
+    │  build tool definitions (Anthropic or OpenAI format)
     ▼
-Anthropic API  ←→  tool calls  ←→  Postgres (user-scoped queries)
+Anthropic API  ─┐
+                ├─  tool calls  ←→  Postgres (user-scoped queries)
+OpenAI API     ─┘
     │
     │  SSE stream (text chunks)
     ▼
 Browser (tokens appear in real time)
 ```
 
-The browser sends the user's message and their Supabase session JWT — nothing else. The Anthropic API key is decrypted server-side and passed directly to the Anthropic SDK; it never appears in any HTTP response.
+The browser sends the user's message, the selected provider, and their Supabase session JWT — nothing else. The API key for the selected provider is decrypted server-side and passed directly to the appropriate SDK; it never appears in any HTTP response.
 
 ---
 
@@ -69,12 +72,12 @@ The browser sends the user's message and their Supabase session JWT — nothing 
 | File | Purpose |
 |------|---------|
 | `app/ai/encryption.py` | Fernet encrypt/decrypt. Derives a 32-byte key from `AI_KEY_ENCRYPTION_SECRET` via SHA-256. |
-| `app/ai/schemas.py` | Pydantic models: `StoreKeyRequest`, `KeyOut`, `ChatRequest`. |
-| `app/ai/tools.py` | Tool definitions and executors. All queries are scoped by `user_id` from the JWT — never from model output. |
-| `app/ai/providers.py` | Anthropic streaming provider. Drives the agentic loop: stream text → execute tool calls → continue until `end_turn`. |
-| `app/ai/service.py` | Key CRUD (store, list, delete, decrypt). Validates a key with a cheap test call before saving. |
-| `app/ai/history.py` | Chat message persistence. `save_message`, `get_history` (filters by `chat_cleared_at`), `clear_history` (upserts timestamp). |
-| `app/api/ai.py` | HTTP router. Key management endpoints + SSE chat endpoint (rate-limited 20/hour per user) + message history endpoints. |
+| `app/ai/schemas.py` | Pydantic models: `StoreKeyRequest` (provider: `"anthropic"` or `"openai"`), `KeyOut`, `ChatRequest` (includes `provider` field, default `"anthropic"`). |
+| `app/ai/tools.py` | Tool definitions in Anthropic format (`TOOL_DEFINITIONS`) and OpenAI format (`OPENAI_TOOL_DEFINITIONS`, derived). All queries are scoped by `user_id` from the JWT — never from model output. |
+| `app/ai/providers.py` | Streaming providers for both Anthropic (`stream_anthropic_chat`) and OpenAI (`stream_openai_chat`). Both drive the same agentic loop: stream text → execute tool calls → continue until stop. Shared `SYSTEM_PROMPT`. |
+| `app/ai/service.py` | Key CRUD (store, list, delete, decrypt). Validates keys with a cheap test call before saving — dispatches to `_validate_anthropic_key` or `_validate_openai_key` by provider. |
+| `app/ai/history.py` | Chat message persistence. `save_message`, `get_history` (filters by `chat_cleared_at`), `clear_history` (upserts timestamp). History is provider-agnostic — shared across both providers. |
+| `app/api/ai.py` | HTTP router. Key management endpoints + SSE chat endpoint (rate-limited 20/hour per user) + message history endpoints. Chat endpoint dispatches to the correct provider stream function based on `body.provider`. |
 
 ### Tools (Phase 1 — read-only)
 
@@ -83,6 +86,7 @@ The browser sends the user's message and their Supabase session JWT — nothing 
 | `get_workspaces` | Lists the user's workspaces (e.g. Meals, Workouts) |
 | `get_notes(workspace_id)` | Lists notes in a workspace |
 | `get_entries(workspace_id, note_id)` | Fetches parsed entry data: meal times, foods, calories, exercises, sets, body weight |
+| `get_entries_by_date_range(start_date, end_date, workspace_id?, entry_type?)` | Gets entries across a date range. `workspace_id` is optional — omit to search all workspaces. Primary tool for time-range questions. |
 
 The assistant always fetches real data before answering. It cannot access any other user's data, cannot write or delete anything, and cannot call tools outside this set.
 
@@ -90,10 +94,10 @@ The assistant always fetches real data before answering. It cannot access any ot
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/ai/keys` | Store a new provider key (validates before saving) |
+| `POST` | `/ai/keys` | Store a new provider key — body: `{ provider: "anthropic" \| "openai", api_key }`. Validates before saving. |
 | `GET` | `/ai/keys` | List configured providers — returns hint only, no raw key |
 | `DELETE` | `/ai/keys/{provider}` | Remove a key |
-| `POST` | `/ai/chat` | SSE streaming chat — rate-limited 20/hour |
+| `POST` | `/ai/chat` | SSE streaming chat — body: `{ message, provider?: "anthropic" \| "openai" }`. Rate-limited 20/hour. |
 | `GET` | `/ai/messages` | Fetch message history (last 100, filtered by `chat_cleared_at`) |
 | `POST` | `/ai/messages/clear` | Set `chat_cleared_at = NOW()` — hides history without deleting rows |
 
@@ -117,18 +121,28 @@ The frontend reads each chunk as it arrives and appends text to the message bubb
 **`ChatPanel.jsx`** — four states:
 
 1. **Empty / no key** — placeholder with a "Set up API key →" button
-2. **Settings drawer** — gear icon in header opens a form to add/replace/remove the Anthropic key. Shows current key as `sk-...xxxx`. Also shows a "Clear conversation" button when history exists.
+2. **Settings drawer** — gear icon in header opens the settings panel containing:
+   - **Provider toggle** (Claude / ChatGPT) — selects the active provider, persisted in `localStorage`
+   - **Anthropic key section** — shows `sk-...xxxx` hint + Remove if saved, or an input to add one
+   - **OpenAI key section** — same pattern
+   - **Clear conversation** button (shown when history exists)
 3. **Conversation** — user messages right-aligned (dark), assistant messages left-aligned (grey), tool call indicators, auto-scroll. History is loaded from the backend on mount and persists across reloads.
 4. **Streaming** — input disabled, blinking cursor at end of in-progress assistant message.
 
+The header shows a faint provider badge ("Claude" or "ChatGPT") next to the "Agent" title so the active provider is always visible without opening settings.
+
+`hasKey` checks only the active provider's key — the chat input is disabled if the selected provider has no saved key, even if the other provider does.
+
 **Message persistence:** Every user message, assistant response, and tool call event is saved to `chat_messages` server-side during the stream. The frontend loads history via `GET /ai/messages` on mount. `dbRowsToMessages()` reconstructs the frontend message format, grouping consecutive `tool_call` rows into the `toolCalls` array of the following assistant message.
+
+**Chat history is shared across providers.** The `chat_messages` table has no provider column — both Claude and ChatGPT see the same conversation history for a user.
 
 **Clear conversation:** Updates `chat_cleared_at` on the user's `user_settings` row. Rows are never deleted — the data is retained for usage analysis. The history query filters to messages after the cleared timestamp.
 
 **`api.js`** additions:
 - `api.listAiKeys()` / `api.storeAiKey(provider, key)` / `api.deleteAiKey(provider)` — key management
 - `api.getMessages()` / `api.clearMessages()` — history and clear
-- `streamChat(message, onChunk, onDone, onError)` — streams the chat response using `fetch` + `ReadableStream`. Uses the same Supabase JWT as all other API calls.
+- `streamChat(message, provider, onChunk, onDone, onError)` — streams the chat response using `fetch` + `ReadableStream`. Passes `provider` in the request body. Uses the same Supabase JWT as all other API calls.
 
 ---
 
@@ -161,7 +175,7 @@ Add `AI_KEY_ENCRYPTION_SECRET` to both the **API service** and the **arq worker*
 
 ### Step 3 — Redeploy
 
-Redeploy the API service and worker after adding the env var. The `anthropic` package is already in `requirements.txt` and will be installed automatically by Railway's nixpacks build.
+Redeploy the API service and worker after adding the env var. The `anthropic` and `openai` packages are in `requirements.txt` and will be installed automatically by Railway's nixpacks build.
 
 ---
 
@@ -187,14 +201,18 @@ Redeploy the API service and worker after adding the env var. The `anthropic` pa
 - **User_id from JWT only.** Every tool executor derives the user's identity from the verified Supabase JWT (`get_current_user` dependency), never from model output. Claude cannot request another user's data even if it tries.
 - **Prompt injection defense.** The system prompt clearly separates the assistant's role from user data. Tool descriptions are narrow and explicit. Backend authorization is independent of the prompt — a malicious entry cannot grant the model new capabilities.
 - **Rate limiting.** The `/ai/chat` endpoint is limited to 20 requests/hour per user via `slowapi`, the same rate limiting library used across the rest of the API.
-- **Key validation on save.** A cheap test call is made to Anthropic before a key is stored. Broken keys are rejected immediately with a 400.
+- **Key validation on save.** A cheap test call is made to the appropriate provider before a key is stored. Broken keys are rejected immediately with a 400. Anthropic uses `claude-haiku-4-5-20251001`; OpenAI uses `gpt-4o-mini`.
 - **Cascade delete.** `user_ai_keys.user_id` has `ON DELETE CASCADE` — keys are wiped automatically when an account is deleted, consistent with migration 007.
 
 ---
 
-## Phase 2 (future)
+## Phase 2 (complete)
 
-- Second provider (OpenAI) + provider abstraction layer
+- ~~Second provider (OpenAI) + provider abstraction layer~~ ✓
+- ~~BYO key for OpenAI in addition to Anthropic~~ ✓
+
+## Phase 3 (future)
+
 - Write tools with confirmation flow (`add_meal_entry`, `add_workout_entry`, `edit_entry`, `delete_entry`)
 - Analytics tools (`compare_weeks`, `summarize_progress`, `suggest_targets`)
-- BYO key for OpenAI in addition to Anthropic
+- Per-provider chat history (currently shared)

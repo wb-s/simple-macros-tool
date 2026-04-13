@@ -1,5 +1,6 @@
 import json
 import logging
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
@@ -31,7 +32,7 @@ async def list_keys(
 
 @router.delete("/keys/{provider}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_key(
-    provider: str,
+    provider: Literal["anthropic", "openai"],
     user_id: str = Depends(get_current_user),
 ):
     await service.delete_key(user_id, provider)

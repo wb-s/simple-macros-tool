@@ -206,7 +206,8 @@ No code change required — this was intentionally left at the infrastructure la
 - [ ] Check Railway logs for the worker service — confirm parse jobs complete (`parse_status=ok`)
 - [ ] Confirm `GET /health` returns 200 on the API URL
 - [ ] Go back to Supabase and set **Site URL** + **Redirect URLs** if not done in Phase 1
-- [ ] Click the gear icon in the Agent panel → save an Anthropic API key → confirm `sk-...xxxx` appears
+- [ ] Click the gear icon in the Agent panel → save an Anthropic or OpenAI API key → confirm `sk-...xxxx` appears
+- [ ] Confirm the provider toggle (Claude / ChatGPT) switches the active provider and the header badge updates
 - [ ] Send a chat message → confirm the response streams in real time
 - [ ] Ask a question about your data (e.g. "What did I eat this week?") → confirm the assistant fetches and cites real entries
 
