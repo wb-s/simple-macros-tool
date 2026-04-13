@@ -32,6 +32,12 @@
   margin: 0 0 28px;
 }
 
+.legal-meta {
+  font-size: 13px;
+  color: #9ca3af;
+  margin: -16px 0 24px;
+}
+
 .legal-placeholder {
   font-size: 14px;
   color: #9ca3af;
