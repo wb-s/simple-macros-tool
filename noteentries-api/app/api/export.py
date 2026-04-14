@@ -60,6 +60,7 @@ async def export_user_data(
             FROM chat_messages cm
             LEFT JOIN user_settings us ON us.user_id = cm.user_id
             WHERE cm.user_id = $1
+              AND cm.role IN ('user', 'assistant')
               AND (us.chat_cleared_at IS NULL OR cm.created_at > us.chat_cleared_at)
             ORDER BY cm.created_at ASC
             """,
