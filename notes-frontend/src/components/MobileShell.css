@@ -21,6 +21,12 @@
   min-width: 0;
   max-width: 100%;
   flex: 1;
+  min-height: 0; /* allow flex items to shrink below content size on iOS */
+}
+
+/* chat-panel needs overflow: hidden so its flex child (.chat-body) can scroll on iOS Safari */
+.mobile-content .chat-panel {
+  overflow: hidden;
 }
 
 /* ── Bottom tab bar ──────────────────────────────────────────────────────── */

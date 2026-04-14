@@ -177,6 +177,8 @@ function AppShell({
     ws.files?.some((f) => f.id === activeFileId)
   );
 
+  const fileIsLoading = !!activeFileId && !noteData[activeFileId];
+
   const activeFile =
     activeNote && noteData[activeFileId]
       ? {
@@ -438,11 +440,13 @@ function AppShell({
         onDeleteAccount={deleteAccount}
         onChangePassword={updatePassword}
         onExportData={api.exportData}
+        fileLoading={fileIsLoading}
       />
       <div className="panel-divider" />
       <Editor
         key={activeFileId}
         file={activeFile}
+        fileLoading={fileIsLoading}
         onSave={saveFile}
         onShareChange={handleShareChange}
         onRename={(name) => renameFile(activeFileId, name)}

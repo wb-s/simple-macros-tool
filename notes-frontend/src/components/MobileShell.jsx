@@ -19,7 +19,7 @@ export default function MobileShell({
   onRenameWorkspace, onRenameFile,
   onDeleteWorkspace, onDeleteFile, onToggleWorkspace,
   activeFile, onSave, onShareChange, onRename, validationSpec,
-  user, onSignOut, onDeleteAccount, onChangePassword, onExportData,
+  user, onSignOut, onDeleteAccount, onChangePassword, onExportData, fileLoading,
 }) {
   const [activeTab, setActiveTab] = useState('files');
 
@@ -58,6 +58,7 @@ export default function MobileShell({
           <Editor
             key={activeFileId}
             file={activeFile}
+            fileLoading={fileLoading}
             onSave={onSave}
             onShareChange={onShareChange}
             onRename={onRename}
