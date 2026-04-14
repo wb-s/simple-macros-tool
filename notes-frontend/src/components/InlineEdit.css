@@ -12,6 +12,13 @@
   width: 100%;
 }
 
+/* Prevent iOS Safari auto-zoom on focus (triggered when font-size < 16px) */
+@media (max-width: 768px) {
+  .inline-edit-input {
+    font-size: 16px;
+  }
+}
+
 .inline-edit-label {
   display: block;
   overflow: hidden;
