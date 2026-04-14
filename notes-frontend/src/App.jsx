@@ -411,6 +411,7 @@ function AppShell({
         onSignOut={signOut}
         onDeleteAccount={deleteAccount}
         onChangePassword={updatePassword}
+        onExportData={api.exportData}
       />
     );
   }
@@ -436,6 +437,7 @@ function AppShell({
         onSignOut={signOut}
         onDeleteAccount={deleteAccount}
         onChangePassword={updatePassword}
+        onExportData={api.exportData}
       />
       <div className="panel-divider" />
       <Editor

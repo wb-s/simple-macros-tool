@@ -32,11 +32,14 @@ export default function LeftPanel({
   onSignOut,
   onDeleteAccount,
   onChangePassword,
+  onExportData,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(null);
   const [changingPassword, setChangingPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -58,6 +61,24 @@ export default function LeftPanel({
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [menuOpen]);
+
+  async function handleExport() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const blob = await onExportData();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `macros-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError('Export failed. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function handleDeleteAccount() {
     setDeleting(true);
@@ -212,6 +233,18 @@ export default function LeftPanel({
                 </div>
               ) : (
                 <>
+                  <button
+                    className="footer-menu-item"
+                    onClick={handleExport}
+                    disabled={exporting}
+                  >
+                    {exporting ? 'Exporting…' : 'Export data'}
+                  </button>
+                  {exportError && (
+                    <span className="footer-confirm-error" style={{ padding: '0 10px 4px' }}>
+                      {exportError}
+                    </span>
+                  )}
                   <button
                     className="footer-menu-item"
                     onClick={() => setChangingPassword(true)}

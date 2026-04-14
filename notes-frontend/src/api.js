@@ -54,6 +54,14 @@ export const api = {
 
   // Account
   deleteAccount: () => req('DELETE', '/account'),
+  exportData: async () => {
+    const res = await fetch(`${BASE}/export`, { headers: authHeaders() });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`GET /export → ${res.status}: ${text}`);
+    }
+    return res.blob();
+  },
 
   // Entries
   getEntries: (wsId, noteId) =>
