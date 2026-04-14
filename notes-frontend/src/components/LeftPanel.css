@@ -140,6 +140,20 @@
   cursor: default;
 }
 
+/* ── Mobile long-press rename input ─────────────────────────────────────── */
+.file-rename-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px; /* 16px prevents iOS Safari auto-zoom */
+  font-family: inherit;
+  color: #374151;
+  background: #ffffff;
+  border: 1px solid #3b82f6;
+  border-radius: 3px;
+  padding: 1px 5px;
+  outline: none;
+}
+
 /* ── Row actions ─────────────────────────────────────────────────────────── */
 .row-actions {
   display: flex;

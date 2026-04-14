@@ -380,21 +380,71 @@ function WorkspaceItem({
 
 function FileItem({ file, isActive, onSelect, onRename, onDelete }) {
   const [hovered, setHovered] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(file.name);
+  const longPressRef = useRef(null);
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+
+  function commitRename() {
+    setRenaming(false);
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== file.name) onRename(trimmed);
+    else setDraft(file.name);
+  }
+
+  function handleTouchStart() {
+    longPressRef.current = setTimeout(() => {
+      setDraft(file.name);
+      setRenaming(true);
+    }, 500);
+  }
+
+  function cancelLongPress() {
+    clearTimeout(longPressRef.current);
+  }
+
+  if (isMobile && renaming) {
+    return (
+      <div className="file-row">
+        <span className="file-icon">◦</span>
+        <input
+          className="file-rename-input"
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitRename();
+            if (e.key === 'Escape') { setRenaming(false); setDraft(file.name); }
+            e.stopPropagation();
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
       className={`file-row${isActive ? ' file-row--active' : ''}`}
       onClick={onSelect}
+      onTouchStart={isMobile ? handleTouchStart : undefined}
+      onTouchEnd={isMobile ? cancelLongPress : undefined}
+      onTouchMove={isMobile ? cancelLongPress : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       <span className="file-icon">◦</span>
-      <InlineEdit
-        value={file.name}
-        onCommit={onRename}
-        trigger="dblclick"
-        className="file-name"
-      />
+      {isMobile ? (
+        <span className="file-name">{file.name}</span>
+      ) : (
+        <InlineEdit
+          value={file.name}
+          onCommit={onRename}
+          trigger="dblclick"
+          className="file-name"
+        />
+      )}
       <button
         className="icon-btn icon-btn--sm icon-btn--danger"
         title="Delete File"
