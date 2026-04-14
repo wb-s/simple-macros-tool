@@ -104,6 +104,14 @@ cd notes-frontend && npm run dev
 | content | TEXT | |
 | created_at | TIMESTAMPTZ | |
 
+### `user_agreements`
+| Column | Type | Notes |
+|---|---|---|
+| user_id | UUID | PK + FK → auth.users, CASCADE |
+| tos_version | TEXT | Version string of accepted ToS (e.g. `"2026-04-12"`) |
+| privacy_version | TEXT | Version string of accepted Privacy Policy |
+| accepted_at | TIMESTAMPTZ | When acceptance was recorded |
+
 ---
 
 ## Entry Data Structures
@@ -209,3 +217,60 @@ All tool queries are scoped to the authenticated user — `user_id` is injected 
 | 010_chat_messages.sql | `chat_messages` table |
 | 011_chat_cleared_at.sql | `chat_cleared_at` on `user_settings` |
 | 012_health_metrics.sql | Replaces scalar `body_weight` with `health_metrics` JSONB |
+| 013_user_agreements.sql | `user_agreements` table — tracks ToS/Privacy Policy acceptance per user |
+
+---
+
+## Data Export (`GET /export`)
+
+Returns all user data as a single JSON file for policy compliance (GDPR data portability, CCPA). Rate limited to 2/minute.
+
+### Included
+- All workspaces → notes → raw entries (nested)
+- Chat history (user and assistant messages only, respects `chat_cleared_at`)
+- User settings (`panel_title`)
+
+### Excluded
+- `entry_parsed` — derived/computed data, not the user's authoritative input
+- `tool_call` chat messages — internal AI plumbing, not user-provided data
+- AI keys — plaintext is never stored; key hints are also omitted
+- `share_token`, `client_rev`, internal `user_id` columns
+
+### Response shape
+```json
+{
+  "exported_at": "2026-04-13T12:00:00Z",
+  "settings": { "panel_title": "Workspaces" },
+  "workspaces": [
+    {
+      "id": "...",
+      "name": "Workouts",
+      "created_at": "...",
+      "updated_at": "...",
+      "notes": [
+        {
+          "id": "...",
+          "name": "April 2026",
+          "is_public": false,
+          "created_at": "...",
+          "updated_at": "...",
+          "entries": [
+            {
+              "id": "...",
+              "raw_text": "Bench 185 5x5",
+              "position": 0,
+              "collapsed": false,
+              "created_at": "...",
+              "updated_at": "..."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "chat_history": [
+    { "role": "user", "content": "What did I lift this week?", "created_at": "..." },
+    { "role": "assistant", "content": "...", "created_at": "..." }
+  ]
+}
+```

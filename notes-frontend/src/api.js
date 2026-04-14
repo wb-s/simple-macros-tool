@@ -54,6 +54,14 @@ export const api = {
 
   // Account
   deleteAccount: () => req('DELETE', '/account'),
+  exportData: async () => {
+    const res = await fetch(`${BASE}/export`, { headers: authHeaders() });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`GET /export → ${res.status}: ${text}`);
+    }
+    return res.blob();
+  },
 
   // Entries
   getEntries: (wsId, noteId) =>
@@ -70,6 +78,10 @@ export const api = {
   deleteAiKey: (provider) => req('DELETE', `/ai/keys/${provider}`),
   getMessages: () => req('GET', '/ai/messages'),
   clearMessages: () => req('POST', '/ai/messages/clear'),
+
+  // Legal agreements
+  getAgreementStatus: () => req('GET', '/agreements/status'),
+  acceptAgreements: () => req('POST', '/agreements/accept'),
 };
 
 export async function streamChat(message, provider, keySource, onChunk, onDone, onError) {

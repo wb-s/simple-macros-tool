@@ -1,0 +1,71 @@
+.agreement-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.agreement-modal {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 36px 32px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+}
+
+.agreement-icon {
+  font-size: 28px;
+  color: #e5e7eb;
+  margin-bottom: 16px;
+}
+
+.agreement-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #111827;
+  margin: 0 0 12px;
+}
+
+.agreement-body {
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.6;
+  margin: 0 0 24px;
+}
+
+.agreement-body a {
+  color: #111827;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.agreement-body a:hover {
+  color: #374151;
+}
+
+.agreement-accept-btn {
+  width: 100%;
+  padding: 11px 0;
+  background: #111827;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.agreement-accept-btn:hover:not(:disabled) {
+  background: #1f2937;
+}
+
+.agreement-accept-btn:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+}

@@ -22,6 +22,8 @@ from app.api.entries import router as entries_router
 from app.api.public import router as public_router
 from app.api.account import router as account_router
 from app.api.ai import router as ai_router
+from app.api.agreements import router as agreements_router
+from app.api.export import router as export_router
 
 configure_logging(settings.ENV, settings.LOG_LEVEL)
 logger = logging.getLogger(__name__)
@@ -100,6 +102,8 @@ def create_app() -> FastAPI:
     app.include_router(public_router)
     app.include_router(account_router)
     app.include_router(ai_router)
+    app.include_router(agreements_router)
+    app.include_router(export_router)
 
     return app
 

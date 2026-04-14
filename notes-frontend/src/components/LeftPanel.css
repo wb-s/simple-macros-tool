@@ -398,6 +398,31 @@
   border-color: #9ca3af;
 }
 
+.footer-menu-divider {
+  height: 1px;
+  background: #f3f4f6;
+  margin: 2px 0;
+}
+
+.footer-menu-legal {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.footer-menu-legal-link {
+  font-size: 11px;
+  color: #9ca3af;
+  text-decoration: none;
+  padding: 5px 12px;
+  border-radius: 4px;
+}
+
+.footer-menu-legal-link:hover {
+  background: #f9fafb;
+  color: #6b7280;
+}
+
 .footer-delete-btn {
   flex-shrink: 0;
   padding: 3px 8px;

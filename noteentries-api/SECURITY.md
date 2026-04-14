@@ -88,6 +88,41 @@ The `provider` path parameter was an unvalidated plain `str`. While the underlyi
 
 ---
 
+## Phase 7 — Data Export (2026-04-13)
+
+### 19. `GET /export` endpoint — security design
+**File:** `app/api/export.py`
+
+New endpoint for user data portability (policy compliance). Security decisions:
+
+- **No IDOR** — `user_id` is derived exclusively from the verified JWT (`get_current_user`), never from query params or request body. All four DB queries are scoped to the JWT `user_id`.
+- **Parameterized queries** — all queries use asyncpg `$1` placeholders; no SQL injection surface.
+- **Rate limited to `2/minute`** — lower than account deletion (5/min) because the export queries four tables and builds the full response in memory. The lower limit bounds server-side memory pressure from repeated large exports.
+- **Sensitive data excluded:**
+  - AI keys are never included — only encrypted bytes are stored server-side; plaintext is never recoverable. Key hints are also excluded.
+  - `tool_call` chat messages are excluded — they are internal AI plumbing, not user data, and not required for policy compliance (GDPR Art. 20 covers data "provided by the data subject").
+  - `share_token`, `client_rev`, and internal `user_id` columns are not selected.
+- **Raw entries only** — `entry_parsed` is intentionally excluded. Parsed data is derived from raw text and may contain stale or failed parse results; raw text is the authoritative user-provided data.
+- **Audit logged** — `logger.info("Data export generated for user %s", user_id)` on every successful export, consistent with account deletion logging.
+
+---
+
+## Phase 6 — Legal Agreements Hardening (2026-04-13)
+
+### 17. Rate limits added to agreement endpoints
+**File:** `app/api/agreements.py`
+
+`GET /agreements/status` and `POST /agreements/accept` were added without rate limiting. Added `@limiter.limit("30/minute")` to the status check and `@limiter.limit("10/minute")` to the accept endpoint, consistent with the rest of the API. Both are keyed on JWT `sub` via the shared `slowapi` limiter.
+
+### 18. Agreement gate is client-side only — known limitation
+**File:** `notes-frontend/src/auth/AgreementGate.jsx`
+
+The `AgreementGate` component blocks access in the UI but does not prevent a user from calling the backend API directly without accepting. All user data endpoints are still protected by JWT auth and RLS — the gate enforces legal acceptance, not data access control. For this app's threat model (authenticated personal app, no public API surface), this is acceptable. If stricter enforcement is needed in future, a FastAPI middleware that checks `user_agreements` on every authenticated request would enforce it server-side.
+
+The gate intentionally fails open on network error (`setAccepted(true)`) — a transient API outage should not permanently block users from their own data. This is a deliberate UX/security trade-off.
+
+---
+
 ## Phase 4 — AI Assistant Hardening (2026-04-08)
 
 ### 13. `get_entries` final query scoped by `user_id`
