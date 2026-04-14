@@ -23,12 +23,9 @@ export default function MobileShell({
 }) {
   const [activeTab, setActiveTab] = useState('files');
 
-  // Auto-navigate to entries panel when a file is selected.
-  // Awaits the data load before switching tabs so the user never sees a blank
-  // entries panel — the file row highlights immediately as tap feedback, then
-  // the tab switches once content is ready.
-  const handleSelectFile = useCallback(async (fileId, workspaceId) => {
-    await onSelectFile(fileId, workspaceId);
+  // Auto-navigate to entries panel when a file is selected
+  const handleSelectFile = useCallback((fileId, workspaceId) => {
+    onSelectFile(fileId, workspaceId);
     setActiveTab('entries');
   }, [onSelectFile]);
 

@@ -394,13 +394,29 @@ function FileItem({ file, isActive, onSelect, onRename, onDelete }) {
 
   function handleTouchStart() {
     longPressRef.current = setTimeout(() => {
+      longPressRef.current = null;
       setDraft(file.name);
       setRenaming(true);
     }, 500);
   }
 
-  function cancelLongPress() {
-    clearTimeout(longPressRef.current);
+  function handleTouchEnd(e) {
+    if (longPressRef.current !== null) {
+      // Timer still running — this was a short tap, not a long press
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+      e.preventDefault(); // prevent iOS synthetic click from also firing onClick
+      onSelect();
+    }
+    // If ref is null the timer already fired (long press) — do nothing
+  }
+
+  function handleTouchMove() {
+    // User scrolled — cancel long press without opening the file
+    if (longPressRef.current !== null) {
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
   }
 
   if (isMobile && renaming) {
@@ -429,8 +445,8 @@ function FileItem({ file, isActive, onSelect, onRename, onDelete }) {
       className={`file-row${isActive ? ' file-row--active' : ''}`}
       onClick={onSelect}
       onTouchStart={isMobile ? handleTouchStart : undefined}
-      onTouchEnd={isMobile ? cancelLongPress : undefined}
-      onTouchMove={isMobile ? cancelLongPress : undefined}
+      onTouchEnd={isMobile ? handleTouchEnd : undefined}
+      onTouchMove={isMobile ? handleTouchMove : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
