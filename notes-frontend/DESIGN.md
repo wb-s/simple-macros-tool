@@ -151,8 +151,9 @@ If `VITE_SUPABASE_URL` is not set (Supabase client is null) and `VITE_DEV_BYPASS
 
 ## User Account Menu
 
-The left panel footer shows the user's email address and a "Sign out" button. Clicking the email opens a popup menu above the footer with two options:
+The left panel footer shows the user's email address and a "Sign out" button. Clicking the email opens a popup menu above the footer with three options:
 
+- **Export data** — triggers `GET /export`, receives a JSON blob, and downloads it as `macros-export-YYYY-MM-DD.json` via a programmatically clicked `<a>` element. Button shows "Exporting…" during the request; inline error appears on failure. No navigation away from the app.
 - **Change password** — inline form with password strength rules, Save/Cancel buttons. Calls `supabase.auth.updateUser({ password })` on submit. Shows "Password updated." on success.
 - **Delete account** — inline confirmation: "Delete account and all data? [Cancel] [Delete]"
 

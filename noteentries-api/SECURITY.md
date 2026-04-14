@@ -88,6 +88,25 @@ The `provider` path parameter was an unvalidated plain `str`. While the underlyi
 
 ---
 
+## Phase 7 — Data Export (2026-04-13)
+
+### 19. `GET /export` endpoint — security design
+**File:** `app/api/export.py`
+
+New endpoint for user data portability (policy compliance). Security decisions:
+
+- **No IDOR** — `user_id` is derived exclusively from the verified JWT (`get_current_user`), never from query params or request body. All four DB queries are scoped to the JWT `user_id`.
+- **Parameterized queries** — all queries use asyncpg `$1` placeholders; no SQL injection surface.
+- **Rate limited to `2/minute`** — lower than account deletion (5/min) because the export queries four tables and builds the full response in memory. The lower limit bounds server-side memory pressure from repeated large exports.
+- **Sensitive data excluded:**
+  - AI keys are never included — only encrypted bytes are stored server-side; plaintext is never recoverable. Key hints are also excluded.
+  - `tool_call` chat messages are excluded — they are internal AI plumbing, not user data, and not required for policy compliance (GDPR Art. 20 covers data "provided by the data subject").
+  - `share_token`, `client_rev`, and internal `user_id` columns are not selected.
+- **Raw entries only** — `entry_parsed` is intentionally excluded. Parsed data is derived from raw text and may contain stale or failed parse results; raw text is the authoritative user-provided data.
+- **Audit logged** — `logger.info("Data export generated for user %s", user_id)` on every successful export, consistent with account deletion logging.
+
+---
+
 ## Phase 6 — Legal Agreements Hardening (2026-04-13)
 
 ### 17. Rate limits added to agreement endpoints

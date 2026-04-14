@@ -25,7 +25,7 @@ def _row(record) -> dict:
 
 
 @router.get("")
-@limiter.limit("5/minute")
+@limiter.limit("2/minute")
 async def export_user_data(
     request: Request,
     user_id: str = Depends(get_current_user),
