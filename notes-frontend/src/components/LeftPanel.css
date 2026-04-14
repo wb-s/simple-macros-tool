@@ -72,6 +72,7 @@
   user-select: none;
   transition: background 0.1s;
   border-radius: 0;
+  touch-action: manipulation;
 }
 
 .workspace-row:hover {
@@ -110,6 +111,7 @@
   cursor: pointer;
   user-select: none;
   transition: background 0.1s;
+  touch-action: manipulation;
 }
 
 .file-row:hover {
