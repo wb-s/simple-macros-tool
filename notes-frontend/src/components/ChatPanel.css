@@ -201,6 +201,7 @@
 .chat-body {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch; /* momentum scroll on iOS Safari */
   display: flex;
   flex-direction: column;
   padding: 16px 14px;

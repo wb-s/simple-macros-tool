@@ -20,7 +20,7 @@ function localPrecheck(text, maxLength) {
   return [];
 }
 
-export default function Editor({ file, onSave, onRename, onShareChange, validationSpec, isMobile }) {
+export default function Editor({ file, fileLoading, onSave, onRename, onShareChange, validationSpec, isMobile }) {
   const [lines, setLines] = useState([]);
   const [shareCopied, setShareCopied] = useState(false);
   // { [lineId]: { valid: bool, errors: [] } }
@@ -317,6 +317,7 @@ export default function Editor({ file, onSave, onRename, onShareChange, validati
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (!file) {
+    if (fileLoading) return <div className="editor editor--empty" />;
     return (
       <div className="editor editor--empty">
         <p>Select a file to start editing</p>
