@@ -217,6 +217,16 @@
 }
 
 
+/* ── Mobile: prevent iOS Safari auto-zoom on focus (triggered when font-size < 16px) */
+@media (max-width: 768px) {
+  .line-text {
+    font-size: 16px;
+  }
+  .editor-filename-input {
+    font-size: 16px;
+  }
+}
+
 /* ── Validation ──────────────────────────────────────────────────────────── */
 .line-row--invalid .line-text--invalid {
   color: #dc2626;
