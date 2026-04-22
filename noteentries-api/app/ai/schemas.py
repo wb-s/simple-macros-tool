@@ -18,3 +18,4 @@ class KeyOut(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     provider: Literal["anthropic", "openai"] = "anthropic"
+    client_date: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')

@@ -5,8 +5,8 @@ from datetime import date as _date
 from app.ai.tools import TOOL_DEFINITIONS, OPENAI_TOOL_DEFINITIONS, execute_tool
 from app.ai.history import get_history
 
-def build_system_prompt() -> str:
-    today = _date.today().isoformat()
+def build_system_prompt(client_date: str | None = None) -> str:
+    today = client_date or _date.today().isoformat()
     return f"""You are a helpful fitness and nutrition assistant with access to the user's workout and meal logs.
 
 Today's date is {today}. When interpreting relative time references ("today", "yesterday", "this week", "this month"), always resolve them using this date.
@@ -24,7 +24,7 @@ The data you access is personal health information belonging solely to this user
 _MAX_TOOL_ITERATIONS = 15
 
 
-async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
+async def stream_anthropic_chat(api_key: str, user_id: str, message: str, client_date: str | None = None):
     """
     Async generator that yields SSE-formatted strings.
 
@@ -57,7 +57,7 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
         async with client.messages.stream(
             model="claude-sonnet-4-6",
             max_tokens=4096,
-            system=build_system_prompt(),
+            system=build_system_prompt(client_date),
             messages=messages,
             tools=TOOL_DEFINITIONS,
         ) as stream:
@@ -94,7 +94,7 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
     yield "data: [DONE]\n\n"
 
 
-async def stream_openai_chat(api_key: str, user_id: str, message: str):
+async def stream_openai_chat(api_key: str, user_id: str, message: str, client_date: str | None = None):
     """
     Async generator that yields SSE-formatted strings using the OpenAI API.
 
@@ -113,7 +113,7 @@ async def stream_openai_chat(api_key: str, user_id: str, message: str):
     while prior and prior[-1]["role"] == "user":
         prior.pop()
 
-    messages = [{"role": "system", "content": build_system_prompt()}] + prior + [{"role": "user", "content": message}]
+    messages = [{"role": "system", "content": build_system_prompt(client_date)}] + prior + [{"role": "user", "content": message}]
 
     iterations = 0
     while True:

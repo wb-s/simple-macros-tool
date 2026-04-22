@@ -71,7 +71,7 @@ async def chat(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"No {body.provider} API key configured.",
         )
-    return _stream_response(api_key, body.provider, body.message, user_id)
+    return _stream_response(api_key, body.provider, body.message, user_id, body.client_date)
 
 
 @router.post("/chat/app")
@@ -92,17 +92,17 @@ async def chat_app(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="App AI access is not configured. Use your own key instead.",
         )
-    return _stream_response(app_key, body.provider, body.message, user_id)
+    return _stream_response(app_key, body.provider, body.message, user_id, body.client_date)
 
 
-def _stream_response(api_key: str, provider: str, message: str, user_id: str) -> StreamingResponse:
+def _stream_response(api_key: str, provider: str, message: str, user_id: str, client_date: str | None = None) -> StreamingResponse:
     stream_fn = stream_anthropic_chat if provider == "anthropic" else stream_openai_chat
 
     async def event_stream():
         await history.save_message(user_id, "user", message)
         assistant_text = []
         try:
-            async for chunk in stream_fn(api_key, user_id, message):
+            async for chunk in stream_fn(api_key, user_id, message, client_date):
                 if chunk.startswith("data: ") and chunk.strip() != "data: [DONE]":
                     try:
                         event = json.loads(chunk[6:])
