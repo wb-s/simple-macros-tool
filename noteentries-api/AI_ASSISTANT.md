@@ -39,3 +39,33 @@ The AI assistant is a server-side agentic loop in `app/ai/` that gives users a n
 > "When interpreting relative time references ("today", "yesterday", "this week", "this month"), always resolve them using this date."
 
 Both `stream_anthropic_chat` and `stream_openai_chat` now call `build_system_prompt()` instead of referencing the old constant.
+
+---
+
+### Fix 2 — Server timezone mismatch causes wrong "today" date (2026-04-21)
+
+**Files:** `app/ai/providers.py`, `app/ai/schemas.py`, `app/api/ai.py`, `notes-frontend/src/api.js`
+
+**Symptom:** After Fix 1, the model correctly received a date — but it was the server's UTC date, not the user's local date. A user still on April 21 locally received "no entries found for today (April 22)" because the UTC clock had already rolled over.
+
+**Root cause:** `_date.today()` on the server reflects UTC, which diverges from the user's local date during late-night hours depending on timezone.
+
+**Fix:** The frontend sends the user's local date with every chat request via `new Date().toLocaleDateString('en-CA')` (produces `YYYY-MM-DD` regardless of locale). This is included as `client_date` in the POST body.
+
+- `ChatRequest` schema (`schemas.py`) — added `client_date: str | None` with a `pattern=r'^\d{4}-\d{2}-\d{2}$'` validator to reject malformed values
+- `_stream_response` and both stream functions (`providers.py`, `api.py`) — thread `client_date` through to `build_system_prompt(client_date)`
+- `build_system_prompt()` — uses `client_date` if present, falls back to `_date.today().isoformat()` otherwise
+
+The value only appears in the system prompt as plain text and has no effect on queries or tool execution. A user spoofing their own date would only receive incorrect answers for themselves.
+
+---
+
+### Fix 3 — Recent chat history dropped on reload for users with long history (2026-04-22)
+
+**File:** `app/ai/history.py`
+
+**Symptom:** On page reload, recent messages disappeared for users with existing chat history. A new user with no history was unaffected. The data was confirmed present in the database.
+
+**Root cause:** `get_history` fetched rows with `ORDER BY created_at ASC LIMIT 100`. For users with more than 100 stored rows (user + assistant + tool_call rows), the query returned the oldest 100 rows and silently discarded everything newer. tool_call rows (one saved per tool invoked) inflate the count significantly — a session with 10 exchanges using 3–5 tools each can consume 60–80 rows, exhausting the limit quickly.
+
+**Fix:** Changed the query to `ORDER BY created_at DESC LIMIT 100`, then reversed the result before returning. The 100-row window now anchors to the most recent messages rather than the oldest. Chronological order is preserved for both the frontend display (`dbRowsToMessages`) and the model's conversation context in `providers.py`, which also calls `get_history`.
