@@ -7,7 +7,27 @@
 }
 
 .panel-divider {
-  width: 1px;
-  background: #9ca3af;
+  width: 8px;
   flex-shrink: 0;
+  cursor: col-resize;
+  position: relative;
+  background: transparent;
+  user-select: none;
+}
+
+.panel-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  background: #d1d5db;
+  transition: background 0.15s;
+}
+
+.panel-divider:hover::after,
+.panel-divider--dragging::after {
+  background: #6b7280;
 }

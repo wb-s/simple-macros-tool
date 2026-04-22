@@ -33,6 +33,7 @@ export default function LeftPanel({
   onDeleteAccount,
   onChangePassword,
   onExportData,
+  style,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -111,7 +112,7 @@ export default function LeftPanel({
   }
 
   return (
-    <div className="left-panel">
+    <div className="left-panel" style={style}>
       <div className="left-panel-header">
         <InlineEdit
           value={panelTitle}
