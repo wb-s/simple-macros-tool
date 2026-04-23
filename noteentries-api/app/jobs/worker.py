@@ -20,7 +20,7 @@ async def parse_entry(ctx: dict, entry_id: str) -> None:
 
     async with get_conn() as conn:
         row = await conn.fetchrow(
-            "SELECT id, note_id, workspace_id, raw_text FROM entry_raw WHERE id = $1",
+            "SELECT id, note_id, workspace_id, raw_text, client_date FROM entry_raw WHERE id = $1",
             eid,
         )
 
@@ -28,7 +28,7 @@ async def parse_entry(ctx: dict, entry_id: str) -> None:
         logger.warning("parse_entry: entry %s not found, skipping", entry_id)
         return
 
-    parsed = parse_raw_text(row["raw_text"])
+    parsed = parse_raw_text(row["raw_text"], reference_date=row["client_date"])
 
     parse_status = "ok" if not parsed.errors else "failed"
     parse_errors = [{"message": e} for e in parsed.errors] if parsed.errors else None

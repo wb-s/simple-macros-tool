@@ -137,10 +137,11 @@ def _looks_like_date(token: str) -> bool:
     return bool(_DATE_TOKEN_RE.match(token.strip()))
 
 
-def _parse_date(token: str) -> _date | None:
+def _parse_date(token: str, reference_date: _date | None = None) -> _date | None:
     lower = token.strip().lower()
     if lower in _RELATIVE:
-        return datetime.now().date() + relativedelta(days=_RELATIVE[lower])
+        base = reference_date or datetime.now().date()
+        return base + relativedelta(days=_RELATIVE[lower])
 
     cleaned = _ORD_STRIP_RE.sub(r"\1", token.strip())
     today_year = datetime.now().year
@@ -423,7 +424,7 @@ def _parse_meal_body(lines: list[str], result: ParsedFields) -> None:
 # ── Public API ────────────────────────────────────────────────────────────────
 
 
-def parse_raw_text(raw_text: str) -> ParsedFields:
+def parse_raw_text(raw_text: str, reference_date: _date | None = None) -> ParsedFields:
     """
     Parse a workout or meal session block.
 
@@ -463,7 +464,7 @@ def parse_raw_text(raw_text: str) -> ParsedFields:
     result = ParsedFields()
 
     # First line: date
-    parsed_date = _parse_date(content_lines[0])
+    parsed_date = _parse_date(content_lines[0], reference_date)
     if parsed_date is not None:
         result.date = parsed_date
     else:

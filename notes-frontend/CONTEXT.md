@@ -64,6 +64,7 @@ cd notes-frontend && npm run dev
 | raw_text | TEXT | Full multi-line block as typed |
 | position | INTEGER | Ordering within note (0-based) |
 | collapsed | BOOLEAN | UI collapse state |
+| client_date | DATE | User's local date at time of save — used by parse worker to resolve relative date tokens ("today", "yesterday"); NULL for entries created before migration 014 |
 
 ### `entry_parsed`
 | Column | Type | Notes |
@@ -153,11 +154,12 @@ Extensible — new metric types can be added without a migration. Indexed with G
 
 ## Entry Parse Pipeline
 
-1. Frontend sends raw text entries via `POST /workspaces/{wid}/notes/{nid}/entries/sync`
-2. `entry_raw` row is upserted; `entry_parsed` row is created with `parse_status = "pending"`
+1. Frontend sends raw text entries via `POST /workspaces/{wid}/notes/{nid}/entries/sync`, including `client_date` (user's local `YYYY-MM-DD`)
+2. `entry_raw` row is upserted with `client_date` stored; `entry_parsed` row is created with `parse_status = "pending"`
 3. Parse job is enqueued to Redis via ARQ
-4. Worker (`app/jobs/worker.py`) calls `parse_raw_text()`, writes structured fields to `entry_parsed`
-5. `parse_status` → `ok` or `failed`
+4. Worker (`app/jobs/worker.py`) fetches `client_date` from `entry_raw` and calls `parse_raw_text(raw_text, reference_date=client_date)`
+5. Parser uses `reference_date` to resolve relative date tokens ("today", "yesterday") against the user's local date rather than server UTC; falls back to `datetime.now().date()` if `client_date` is NULL
+6. `parse_status` → `ok` or `failed`
 
 Entry type is detected automatically: presence of any meal-time label (Morning, Lunch, Dinner, etc.) → `meal`; otherwise → `workout`.
 
@@ -172,8 +174,9 @@ Entry type is detected automatically: presence of any meal-time label (Morning, 
 - Chat endpoint streams SSE via an agentic loop (`app/ai/providers.py`) — separate implementations for Anthropic and OpenAI, same shared system prompt and tool set.
 - Models: `claude-sonnet-4-6` (Anthropic), `gpt-4o` (OpenAI)
 - Chat history persisted in `chat_messages`; provider-agnostic (shared across both providers and key sources); soft-cleared via `chat_cleared_at`
-- Prior conversation history (user + assistant turns) is loaded from the DB and passed into every API call, giving the model full multi-turn context
+- Prior conversation history (user + assistant turns) is loaded from the DB and passed into every API call, giving the model full multi-turn context; history is fetched as most-recent 100 rows (`ORDER BY created_at DESC LIMIT 100`) then reversed so the window always anchors to recent messages
 - Tool call loop is capped at 15 iterations per request to prevent runaway API usage
+- System prompt is built per-request via `build_system_prompt(client_date)` — injects today's date using the user's local date sent as `client_date` in the request body, falling back to server UTC if absent; ensures relative time terms ("today", "this week") resolve correctly regardless of server timezone
 
 ### Tools available to the AI
 
@@ -184,7 +187,7 @@ Entry type is detected automatically: presence of any meal-time label (Morning, 
 | `get_entries` | Gets all entries in a specific note | `workspace_id`, `note_id` |
 | `get_entries_by_date_range` | Gets entries within a date range | `start_date`, `end_date`, `workspace_id?`, `entry_type?` |
 
-`get_entries_by_date_range` is the primary tool for time-range questions (trends, monthly analysis, exercise history, food frequency). `workspace_id` is optional — omit to search across all workspaces. Capped at 500 entries. Returns `raw_text` alongside structured data so the AI can fall back to reading the original log.
+`get_entries_by_date_range` is the primary tool for time-range questions (trends, monthly analysis, exercise history, food frequency). `workspace_id` is optional — omit to search across all workspaces. Capped at 500 entries. Returns `raw_text` alongside structured data so the AI can fall back to reading the original log. Uses a `LEFT JOIN` on `entry_parsed` so entries whose parse job hasn't completed yet (`ep.date IS NULL`) are still returned, using `created_at::date` as a fallback date for filtering and ordering.
 
 `get_entries` returns `raw_text` and `parse_status` on every entry so the model knows when data is still pending or failed to parse, and can read the raw log as a fallback rather than silently receiving nulls.
 
@@ -218,6 +221,7 @@ All tool queries are scoped to the authenticated user — `user_id` is injected 
 | 011_chat_cleared_at.sql | `chat_cleared_at` on `user_settings` |
 | 012_health_metrics.sql | Replaces scalar `body_weight` with `health_metrics` JSONB |
 | 013_user_agreements.sql | `user_agreements` table — tracks ToS/Privacy Policy acceptance per user |
+| 014_entry_client_date.sql | `client_date DATE` column on `entry_raw` — stores user's local date at save time for correct relative date parsing in the ARQ worker |
 
 ---
 

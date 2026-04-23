@@ -173,29 +173,37 @@ async def _get_entries_by_date_range(
             if not ws:
                 return {"error": "Workspace not found"}
 
-        # Build query — workspace filter is optional
-        conditions = ["er.user_id = $1", "ep.date >= $2", "ep.date <= $3"]
+        # Build query — workspace filter is optional.
+        # Use LEFT JOIN so entries whose parse job hasn't completed yet (ep.date IS NULL)
+        # are still returned, falling back to er.created_at::date for the date filter.
         params: list = [uid, start_date, end_date]
+        extra_conditions: list[str] = []
 
         if wid is not None:
             params.append(wid)
-            conditions.append(f"er.workspace_id = ${len(params)}")
+            extra_conditions.append(f"er.workspace_id = ${len(params)}")
 
         if entry_type is not None:
             params.append(entry_type)
-            conditions.append(f"ep.entry_type = ${len(params)}")
+            extra_conditions.append(f"ep.entry_type = ${len(params)}")
+
+        extra_where = f"AND {' AND '.join(extra_conditions)}" if extra_conditions else ""
 
         params.append(_ENTRIES_BY_DATE_RANGE_CAP)
-        where = " AND ".join(conditions)
         rows = await conn.fetch(
             f"""
             SELECT er.id, er.note_id, er.raw_text,
                    ep.entry_type, ep.date, ep.meal_times, ep.exercises,
                    ep.health_metrics, ep.general_notes
             FROM entry_raw er
-            JOIN entry_parsed ep ON ep.entry_id = er.id
-            WHERE {where}
-            ORDER BY ep.date ASC, er.position ASC
+            LEFT JOIN entry_parsed ep ON ep.entry_id = er.id
+            WHERE er.user_id = $1
+              AND (
+                    (ep.date IS NOT NULL AND ep.date >= $2 AND ep.date <= $3)
+                 OR (ep.date IS NULL AND er.created_at::date >= $2 AND er.created_at::date <= $3)
+              )
+              {extra_where}
+            ORDER BY COALESCE(ep.date, er.created_at::date) ASC, er.position ASC
             LIMIT ${len(params)}
             """,
             *params,

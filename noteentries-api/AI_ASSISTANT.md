@@ -56,7 +56,7 @@ Both `stream_anthropic_chat` and `stream_openai_chat` now call `build_system_pro
 - `_stream_response` and both stream functions (`providers.py`, `api.py`) — thread `client_date` through to `build_system_prompt(client_date)`
 - `build_system_prompt()` — uses `client_date` if present, falls back to `_date.today().isoformat()` otherwise
 
-The value only appears in the system prompt as plain text and has no effect on queries or tool execution. A user spoofing their own date would only receive incorrect answers for themselves.
+The value only appears in the system prompt as plain text and has no effect on queries or tool execution. A user spoofing their own date would only receive incorrect answers for themselves. `client_date` is validated against `^\d{4}-\d{2}-\d{2}$` in `ChatRequest` — malformed values are rejected with a 422.
 
 ---
 
@@ -69,3 +69,30 @@ The value only appears in the system prompt as plain text and has no effect on q
 **Root cause:** `get_history` fetched rows with `ORDER BY created_at ASC LIMIT 100`. For users with more than 100 stored rows (user + assistant + tool_call rows), the query returned the oldest 100 rows and silently discarded everything newer. tool_call rows (one saved per tool invoked) inflate the count significantly — a session with 10 exchanges using 3–5 tools each can consume 60–80 rows, exhausting the limit quickly.
 
 **Fix:** Changed the query to `ORDER BY created_at DESC LIMIT 100`, then reversed the result before returning. The 100-row window now anchors to the most recent messages rather than the oldest. Chronological order is preserved for both the frontend display (`dbRowsToMessages`) and the model's conversation context in `providers.py`, which also calls `get_history`.
+
+---
+
+### Fix 4 — AI tool blind to unparsed entries and wrong dates from server UTC (2026-04-22)
+
+**Files:** `app/ai/tools.py`, `app/entries/parser.py`, `app/jobs/worker.py`, `app/entries/schemas.py`, `app/entries/service.py`, `app/db/migrations/014_entry_client_date.sql`, `notes-frontend/src/api.js`
+
+**Symptom:** The AI tool returned no results for entries that existed in the database. Two independent root causes were identified.
+
+**Root cause 1 — INNER JOIN hides unparsed entries:**
+`get_entries_by_date_range` used `JOIN entry_parsed ep ON ep.entry_id = er.id` with `ep.date >= $2 AND ep.date <= $3`. When an entry is saved, `entry_parsed` is created immediately with `parse_status = 'pending'` and `date = NULL`. The actual date is only written after the ARQ worker completes the async parse job. Until then — or if parsing fails — the entry is entirely invisible to the tool. Entries with many tool calls per response also inflated the row count, exhausting the 100-row history window faster than expected.
+
+**Root cause 2 — Parser resolves relative date tokens using server UTC:**
+`_parse_date` in `parser.py` resolved "today" and "yesterday" using `datetime.now().date()` — the server's UTC clock. Users in timezones behind UTC who wrote "today" as an entry date header had that entry parsed and stored with the following day's date, making it unreachable via date range queries.
+
+**Fix — Root cause 1 (tools.py):**
+Changed to a `LEFT JOIN` with an expanded `WHERE` clause:
+```sql
+(ep.date IS NOT NULL AND ep.date >= $2 AND ep.date <= $3)
+OR (ep.date IS NULL AND er.created_at::date >= $2 AND er.created_at::date <= $3)
+```
+Unparsed entries now appear in results using `created_at` as a date proxy, with `raw_text` available for the model to read. `ORDER BY` uses `COALESCE(ep.date, er.created_at::date)`.
+
+**Fix — Root cause 2 (parser + sync pipeline):**
+Added a `client_date DATE` column to `entry_raw` (migration `014_entry_client_date.sql`). The frontend sends the user's local date (`new Date().toLocaleDateString('en-CA')`) with every sync request. `SyncRequest` accepts `client_date: str | None` (validated `^\d{4}-\d{2}-\d{2}$`). The service stores it on each entry; the ARQ worker fetches it and passes it to `parse_raw_text(raw_text, reference_date=client_date)`. The parser uses it when resolving relative date tokens instead of `datetime.now().date()`.
+
+Older entries have `client_date = NULL` — the parser falls back to server UTC, preserving existing behavior. `COALESCE(EXCLUDED.client_date, entry_raw.client_date)` in the upsert prevents a `NULL` from overwriting a previously stored date on re-sync.

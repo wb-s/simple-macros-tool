@@ -70,6 +70,7 @@ export const api = {
     req('POST', `/workspaces/${wsId}/notes/${noteId}/entries/sync`, {
       client_rev: clientRev,
       entries,
+      client_date: new Date().toLocaleDateString('en-CA'),
     }),
 
   // AI key management
