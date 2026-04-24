@@ -96,3 +96,59 @@ Unparsed entries now appear in results using `created_at` as a date proxy, with 
 Added a `client_date DATE` column to `entry_raw` (migration `014_entry_client_date.sql`). The frontend sends the user's local date (`new Date().toLocaleDateString('en-CA')`) with every sync request. `SyncRequest` accepts `client_date: str | None` (validated `^\d{4}-\d{2}-\d{2}$`). The service stores it on each entry; the ARQ worker fetches it and passes it to `parse_raw_text(raw_text, reference_date=client_date)`. The parser uses it when resolving relative date tokens instead of `datetime.now().date()`.
 
 Older entries have `client_date = NULL` — the parser falls back to server UTC, preserving existing behavior. `COALESCE(EXCLUDED.client_date, entry_raw.client_date)` in the upsert prevents a `NULL` from overwriting a previously stored date on re-sync.
+
+---
+
+### Fix 5 — `entry_type` filter excluded unparsed entries from date range tool (2026-04-24)
+
+**File:** `app/ai/tools.py`
+
+**Symptom:** After Fix 4's LEFT JOIN change, querying for meals or workouts by date still returned no results for entries that hadn't been parsed yet.
+
+**Root cause:** The `entry_type` filter (`ep.entry_type = $X`) was applied outside the date OR clause, as a flat `AND` condition. For unparsed entries, `ep.entry_type IS NULL`, so `NULL = 'meal'` evaluates to `FALSE` — the entry was excluded regardless of the date match. The LEFT JOIN fix from Fix 4 only addressed the date filtering, not the entry_type filtering.
+
+**Fix:** Changed the entry_type condition to also pass unparsed entries through:
+```sql
+AND (ep.entry_type = $X OR ep.date IS NULL)
+```
+Unparsed entries always appear in results; the model can read `raw_text` directly to determine type.
+
+---
+
+### Fix 6 — asyncpg type error caused sync to silently fail, losing saved changes (2026-04-24)
+
+**File:** `app/entries/service.py`
+
+**Symptom:** After adding `client_date` to the sync pipeline, edits to entries were lost on page reload. No visible error was shown to the user.
+
+**Root cause:** `body.client_date` is a `str` (Pydantic validates JSON strings). asyncpg is strict about column types — passing a `str` for a `DATE` column raises a `DataError`, causing the entire sync transaction to fail. The `saveFile` caller in `App.jsx` catches the error with `console.error` only, so the failure was invisible to the user.
+
+**Fix:** Added `from datetime import date as _date` to `service.py` and converted the string once before the DB transaction:
+```python
+client_date = _date.fromisoformat(body.client_date) if body.client_date else None
+```
+The converted `date` object (or `None`) is then passed as `$8` to asyncpg, which accepts it correctly for the `DATE` column.
+
+---
+
+### Fix 7 — Stale date inference from multi-day conversation history (2026-04-24)
+
+**File:** `app/ai/providers.py`
+
+**Symptom:** Asking "what were my meals yesterday?" returned data for the wrong day. The model correctly knew today's date from the system prompt but was anchoring "yesterday" to a date inferred from a prior conversation exchange that happened on a different day. After the user explicitly confirmed today's date mid-conversation, the model corrected itself.
+
+**Root cause:** Conversation history loaded from `chat_messages` can span multiple days. A prior assistant message that said "your meals from yesterday, April 22" implicitly signals to the model that "today was April 23" at the time of that exchange — overriding or confusing the authoritative date in the system prompt.
+
+**Fix — two parts:**
+
+**Part 1 — Stronger system prompt wording:**
+Changed the date line to explicitly declare itself authoritative and warn the model not to infer dates from history:
+> "Today's date is {today}. This is authoritative — always use this date when resolving relative terms like 'today', 'yesterday', 'this week', and 'this month'. Do not infer the current date from anything in the conversation history, as prior exchanges may have occurred on different days."
+
+**Part 2 — Day-change markers in conversation history:**
+Extracted `_build_prior_messages(history_rows)` — a shared helper used by both `stream_anthropic_chat` and `stream_openai_chat`. When iterating history rows, it detects day boundaries (via `created_at`) and injects a marker pair at each crossing:
+```
+User:      [The following messages were sent on 2026-04-23]
+Assistant: Understood.
+```
+This gives the model explicit temporal context for each block of prior conversation, making it clear that older exchanges happened on a different day and their date references are not current.
