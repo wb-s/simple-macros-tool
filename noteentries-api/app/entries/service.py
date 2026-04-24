@@ -1,5 +1,6 @@
 import uuid
 import logging
+from datetime import date as _date
 from fastapi import HTTPException
 from app.db.pool import get_conn
 
@@ -131,6 +132,8 @@ async def sync_entries(
     wid = _parse_uuid(workspace_id, "workspace_id")
     nid = _parse_uuid(note_id, "note_id")
 
+    client_date = _date.fromisoformat(body.client_date) if body.client_date else None
+
     async with get_conn() as conn:
         await _verify_workspace(conn, wid, uid)
         await _verify_note(conn, nid, wid, uid)
@@ -178,7 +181,7 @@ async def sync_entries(
                         END
                     """,
                     entry_id, nid, wid, uid, entry.text, position, entry.collapsed,
-                    body.client_date,
+                    client_date,
                 )
 
                 if old_text is None:
