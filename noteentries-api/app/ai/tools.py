@@ -185,7 +185,8 @@ async def _get_entries_by_date_range(
 
         if entry_type is not None:
             params.append(entry_type)
-            extra_conditions.append(f"ep.entry_type = ${len(params)}")
+            # OR ep.date IS NULL so unparsed entries aren't excluded by a NULL entry_type
+            extra_conditions.append(f"(ep.entry_type = ${len(params)} OR ep.date IS NULL)")
 
         extra_where = f"AND {' AND '.join(extra_conditions)}" if extra_conditions else ""
 
