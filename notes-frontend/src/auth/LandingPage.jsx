@@ -35,7 +35,7 @@ export default function LandingPage() {
             // If it came into view via scrolling, use the normal short stagger.
             const elapsed = Date.now() - mountTime;
             const alreadyInView = elapsed < 200;
-            const baseDelay = alreadyInView ? Math.max(0, 850 - elapsed) : 0;
+            const baseDelay = alreadyInView ? Math.max(0, 550 - elapsed) : 0;
             setTimeout(() => el.classList.add('is-visible'), baseDelay + i * 120);
             obs.unobserve(el);
           }
