@@ -79,7 +79,7 @@ body:has(.landing),
   position: absolute;
   left: 100%;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translateY(-51%);
   width: 0.35em;
   height: 0.72em;
   background: currentColor;
@@ -99,7 +99,7 @@ body:has(.landing),
    so nudge the cursor down a touch to stay visually centered with the text. */
 @media (min-width: 769px) {
   .landing-wordmark-char::after {
-    transform: translateY(-46%);
+    transform: translateY(-47%);
   }
 }
 
