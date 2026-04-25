@@ -61,7 +61,7 @@ body:has(.landing),
   content: '▍';
   margin-left: 3px;
   opacity: 0;
-  animation: cursor-blink 1s step-end infinite;
+  animation: cursor-blink 2.8s ease-in-out infinite;
   animation-delay: 1.25s;
 }
 
