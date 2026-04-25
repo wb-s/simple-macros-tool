@@ -19,7 +19,6 @@ export default function AuthPage({ embedded = false }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
@@ -30,10 +29,6 @@ export default function AuthPage({ embedded = false }) {
     setError(null);
     if (mode === 'register' && !validatePassword(password)) {
       setError('Password does not meet the requirements below.');
-      return;
-    }
-    if (mode === 'register' && !agreedToTerms) {
-      setError('You must accept the Terms of Service and Privacy Policy to register.');
       return;
     }
     setLoading(true);
@@ -143,7 +138,7 @@ export default function AuthPage({ embedded = false }) {
 
   return (
     <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
-      <div className="auth-card">
+      <div className={`auth-card${embedded ? ' auth-card--embedded' : ''}`}>
         <h1 className="auth-title">{mode === 'login' ? 'Log in' : 'Create account'}</h1>
 
         <form className="auth-form" onSubmit={handleSubmit}>
@@ -184,27 +179,6 @@ export default function AuthPage({ embedded = false }) {
                 </li>
               ))}
             </ul>
-          )}
-
-          {mode === 'register' && (
-            <label className="auth-terms-label">
-              <input
-                type="checkbox"
-                className="auth-terms-checkbox"
-                checked={agreedToTerms}
-                onChange={(e) => setAgreedToTerms(e.target.checked)}
-              />
-              <span>
-                I agree to the{' '}
-                <a href="/terms" target="_blank" rel="noopener noreferrer" className="auth-terms-link">
-                  Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="auth-terms-link">
-                  Privacy Policy
-                </a>
-              </span>
-            </label>
           )}
 
           {error && <p className="auth-error">{error}</p>}
