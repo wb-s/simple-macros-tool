@@ -78,7 +78,8 @@ body:has(.landing),
   content: '';
   position: absolute;
   left: 100%;
-  bottom: 0.26em;
+  top: 50%;
+  transform: translateY(-50%);
   width: 0.35em;
   height: 0.72em;
   background: currentColor;
