@@ -76,7 +76,7 @@ export default function PublicView({ shareToken }) {
           className="pv-footer-link"
           href={import.meta.env.VITE_FRONTEND_URL ?? '/'}
         >
-          Click here for Macros app
+          Macros app (click here)!
         </a>
         <a
           className="pv-footer-link"
@@ -84,7 +84,7 @@ export default function PublicView({ shareToken }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          by ©undergroundstudios.io 2026
+          By ©undergroundstudios.io 2026
         </a>
       </footer>
     </div>
