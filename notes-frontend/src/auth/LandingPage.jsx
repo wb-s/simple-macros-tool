@@ -84,18 +84,14 @@ export default function LandingPage() {
           ))}
         </div>
 
-        <p className="landing-copyright landing-copyright--hero">
-          © Macros App by undergroundstudios.io 2026
-        </p>
       </div>
 
       <div className="landing-auth">
         <AuthPage embedded />
+        <p className="landing-copyright">
+          © Macros App by undergroundstudios.io 2026
+        </p>
       </div>
-
-      <p className="landing-copyright landing-copyright--mobile">
-        © Macros App by undergroundstudios.io 2026
-      </p>
     </div>
   );
 }
