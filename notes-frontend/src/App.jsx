@@ -5,7 +5,7 @@ import ChatPanel from './components/ChatPanel.jsx';
 import MobileShell from './components/MobileShell.jsx';
 import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
-import AuthPage from './auth/AuthPage.jsx';
+import LandingPage from './auth/LandingPage.jsx';
 import ResetPasswordPage from './auth/ResetPasswordPage.jsx';
 import AgreementGate from './auth/AgreementGate.jsx';
 import TermsPage from './auth/TermsPage.jsx';
@@ -71,9 +71,9 @@ export default function App() {
     return null;
   }
 
-  // ── Not logged in → show auth page ───────────────────────────────────────
+  // ── Not logged in → show landing page ────────────────────────────────────
   if (user === null) {
-    return <AuthPage />;
+    return <LandingPage />;
   }
 
   return <AgreementGate><AppShell

@@ -14,7 +14,7 @@ function validatePassword(password) {
   return PASSWORD_RULES.every((r) => r.test(password));
 }
 
-export default function AuthPage() {
+export default function AuthPage({ embedded = false }) {
   const { signIn, signUp, signInWithGitHub, resetPassword } = useAuth();
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [email, setEmail] = useState('');
@@ -76,8 +76,8 @@ export default function AuthPage() {
 
   if (resetSent) {
     return (
-      <div className="auth-backdrop">
-        <div className="auth-card">
+      <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
+        <div className={`auth-card${embedded ? ' auth-card--embedded' : ''}`}>
           <h1 className="auth-title">Check your email</h1>
           <p className="auth-confirm-msg">
             We sent a password reset link to <strong>{email}</strong>. Click it to set a new
@@ -93,8 +93,8 @@ export default function AuthPage() {
 
   if (registered) {
     return (
-      <div className="auth-backdrop">
-        <div className="auth-card">
+      <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
+        <div className={`auth-card${embedded ? ' auth-card--embedded' : ''}`}>
           <h1 className="auth-title">Check your email</h1>
           <p className="auth-confirm-msg">
             We sent a confirmation link to <strong>{email}</strong>. Click it to activate your
@@ -110,8 +110,8 @@ export default function AuthPage() {
 
   if (mode === 'reset') {
     return (
-      <div className="auth-backdrop">
-        <div className="auth-card">
+      <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
+        <div className={`auth-card${embedded ? ' auth-card--embedded' : ''}`}>
           <h1 className="auth-title">Reset your password</h1>
           <form className="auth-form" onSubmit={handleSubmit}>
             <label className="auth-label" htmlFor="auth-email">
@@ -142,7 +142,7 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="auth-backdrop">
+    <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
       <div className="auth-card">
         <h1 className="auth-title">{mode === 'login' ? 'Log in' : 'Create account'}</h1>
 

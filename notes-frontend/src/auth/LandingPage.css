@@ -1,0 +1,129 @@
+/* Override the app-wide overflow:hidden so the landing page can scroll */
+html:has(.landing),
+body:has(.landing),
+#root:has(.landing) {
+  overflow: auto;
+  height: auto;
+}
+
+.landing {
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg, #1a1a1a);
+  color: var(--text, #e8e8e8);
+}
+
+/* ── Left hero panel ──────────────────────────────────────────────────────── */
+
+.landing-hero {
+  flex: 1 1 60%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4rem 4rem 4rem 5rem;
+}
+
+.landing-wordmark {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted, #888);
+  margin: 0 0 3rem;
+}
+
+.landing-headline {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 1.25rem;
+  color: var(--text, #e8e8e8);
+  max-width: 520px;
+}
+
+.landing-subtext {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--text-muted, #aaa);
+  max-width: 460px;
+  margin: 0 0 3rem;
+}
+
+.landing-features {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.landing-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.landing-feature-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text, #e8e8e8);
+}
+
+.landing-feature-desc {
+  font-size: 0.85rem;
+  color: var(--text-muted, #888);
+  line-height: 1.5;
+}
+
+/* ── Right auth panel ─────────────────────────────────────────────────────── */
+
+.landing-auth {
+  flex: 1 1 40%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+  border-left: 1px solid var(--border, #2a2a2a);
+}
+
+/* Remove the default 360px cap — card fills the panel */
+.auth-card--embedded {
+  width: 100%;
+  max-width: none;
+}
+
+/* Divider between hero and auth */
+.landing-divider {
+  display: none;
+}
+
+/* ── Mobile ───────────────────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .landing {
+    flex-direction: column;
+  }
+
+  .landing-hero {
+    padding: 2.5rem 1.5rem 1.5rem;
+    flex: none;
+  }
+
+  .landing-wordmark {
+    margin-bottom: 1.5rem;
+  }
+
+  .landing-subtext {
+    margin-bottom: 1.5rem;
+  }
+
+  .landing-features {
+    display: none;
+  }
+
+  .landing-auth {
+    flex: none;
+    border-left: none;
+    border-top: 1px solid var(--border, #2a2a2a);
+    padding: 2rem 1.5rem 3rem;
+    justify-content: flex-start;
+  }
+}
