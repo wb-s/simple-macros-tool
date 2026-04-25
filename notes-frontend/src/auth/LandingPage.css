@@ -78,6 +78,8 @@ body:has(.landing),
   position: absolute;
   left: 100%;
   top: 0;
+  height: 0.72em; /* cap height — clips the descender space of the block char */
+  overflow: hidden;
   opacity: 0;
   animation: cursor-char 0.1s linear var(--char-delay);
   /* no fill-mode: snaps back to opacity:0 once the next char takes over */
