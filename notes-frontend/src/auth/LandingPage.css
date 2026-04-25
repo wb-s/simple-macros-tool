@@ -170,8 +170,22 @@ body:has(.landing),
     margin-bottom: 1.5rem;
   }
 
+  /* Features shown on mobile via scroll reveal (JS adds .is-visible) */
   .landing-features {
-    display: none;
+    display: flex;
+    margin-bottom: 2rem;
+  }
+
+  .landing-feature {
+    opacity: 0;
+    transform: translateY(12px);
+    animation: none;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+
+  .landing-feature.is-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   .landing-auth {
@@ -180,5 +194,7 @@ body:has(.landing),
     border-top: 1px solid var(--border, #2a2a2a);
     padding: 2rem 1.5rem 3rem;
     justify-content: flex-start;
+    opacity: 1;
+    animation: none;
   }
 }
