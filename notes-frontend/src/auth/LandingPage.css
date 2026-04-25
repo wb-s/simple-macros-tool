@@ -1,14 +1,17 @@
-/* Override the app-wide overflow:hidden so the landing page can scroll */
+/* Override the app-wide overflow:hidden so the landing page can scroll,
+   and set dark background so overscroll/chrome gaps don't expose white. */
 html:has(.landing),
 body:has(.landing),
 #root:has(.landing) {
   overflow: auto;
   height: auto;
+  background: #1a1a1a;
 }
+
 
 .landing {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg, #1a1a1a);
   color: var(--text, #e8e8e8);
 }
