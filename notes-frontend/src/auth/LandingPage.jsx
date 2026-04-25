@@ -44,7 +44,17 @@ export default function LandingPage() {
   return (
     <div className="landing">
       <div className="landing-hero">
-        <p className="landing-wordmark">macros</p>
+        <p className="landing-wordmark">
+          {'macros'.split('').map((char, i) => (
+            <span
+              key={i}
+              className="landing-wordmark-char"
+              style={{ animationDelay: `${0.1 + i * 0.1}s` }}
+            >
+              {char}
+            </span>
+          ))}
+        </p>
         <h1 className="landing-headline">
           Track your nutrition and training, plain and simple.
         </h1>

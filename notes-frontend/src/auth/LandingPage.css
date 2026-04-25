@@ -36,7 +36,6 @@ body:has(.landing),
   to   { opacity: 1; }
 }
 
-.landing-wordmark,
 .landing-headline,
 .landing-subtext,
 .landing-feature {
@@ -44,9 +43,18 @@ body:has(.landing),
   animation: hero-fade-up 0.5s ease forwards;
 }
 
-.landing-wordmark  { animation-delay: 0.05s; }
 .landing-headline  { animation-delay: 0.2s;  }
 .landing-subtext   { animation-delay: 0.35s; }
+
+/* Each letter snaps in like a keypress */
+.landing-wordmark-char {
+  opacity: 0;
+  animation: char-appear 0.001s steps(1, end) forwards;
+}
+
+@keyframes char-appear {
+  to { opacity: 1; }
+}
 
 /* Feature callouts stagger after subtext */
 /* Hero fully visible at ~1.25s (last feature: 0.74s delay + 0.5s duration) */
