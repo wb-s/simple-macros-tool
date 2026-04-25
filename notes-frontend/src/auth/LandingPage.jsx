@@ -45,11 +45,11 @@ export default function LandingPage() {
     <div className="landing">
       <div className="landing-hero">
         <p className="landing-wordmark">
-          {'macros'.split('').map((char, i) => (
+          {'macros'.split('').map((char, i, arr) => (
             <span
               key={i}
-              className="landing-wordmark-char"
-              style={{ animationDelay: `${0.1 + i * 0.1}s` }}
+              className={`landing-wordmark-char${i === arr.length - 1 ? ' landing-wordmark-char--last' : ''}`}
+              style={{ '--char-delay': `${0.1 + i * 0.1}s` }}
             >
               {char}
             </span>
