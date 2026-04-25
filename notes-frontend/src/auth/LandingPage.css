@@ -95,6 +95,14 @@ body:has(.landing),
     cursor-blink 2.8s ease-in-out 1.25s infinite;
 }
 
+/* Desktop font metrics place the baseline slightly lower in the em square,
+   so nudge the cursor down a touch to stay visually centered with the text. */
+@media (min-width: 769px) {
+  .landing-wordmark-char::after {
+    transform: translateY(-42%);
+  }
+}
+
 /* ── Left hero panel ──────────────────────────────────────────────────────── */
 
 .landing-hero {
