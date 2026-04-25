@@ -36,11 +36,6 @@ body:has(.landing),
   to   { opacity: 1; }
 }
 
-@keyframes underline-draw {
-  from { width: 0; }
-  to   { width: 100%; }
-}
-
 .landing-wordmark,
 .landing-headline,
 .landing-subtext,
@@ -96,24 +91,6 @@ body:has(.landing),
   margin: 0 0 1.25rem;
   color: var(--text, #e8e8e8);
   max-width: 520px;
-}
-
-/* Underline draws in after the headline fades up */
-.landing-headline-accent {
-  position: relative;
-  display: inline;
-}
-
-.landing-headline-accent::after {
-  content: '';
-  position: absolute;
-  bottom: -3px;
-  left: 0;
-  width: 0;
-  height: 1.5px;
-  background: var(--text-muted, #666);
-  animation: underline-draw 0.5s ease forwards;
-  animation-delay: 0.8s; /* headline fades in at 0.2s + 0.5s duration = 0.7s */
 }
 
 .landing-subtext {
@@ -193,23 +170,8 @@ body:has(.landing),
     margin-bottom: 1.5rem;
   }
 
-  /* Features shown on mobile via scroll reveal (JS adds .is-visible) */
   .landing-features {
-    display: flex;
-    margin-bottom: 2rem;
-  }
-
-  .landing-feature {
-    opacity: 0;
-    transform: translateY(12px);
-    /* Override the desktop CSS animation — mobile uses JS + transition instead */
-    animation: none;
-    transition: opacity 0.5s ease, transform 0.5s ease;
-  }
-
-  .landing-feature.is-visible {
-    opacity: 1;
-    transform: translateY(0);
+    display: none;
   }
 
   .landing-auth {
@@ -218,8 +180,5 @@ body:has(.landing),
     border-top: 1px solid var(--border, #2a2a2a);
     padding: 2rem 1.5rem 3rem;
     justify-content: flex-start;
-    /* On mobile the auth panel is below the fold — no delayed fade needed */
-    opacity: 1;
-    animation: none;
   }
 }
