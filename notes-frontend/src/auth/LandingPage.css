@@ -48,6 +48,7 @@ body:has(.landing),
 
 /* Each letter snaps in like a keypress */
 .landing-wordmark-char {
+  position: relative;
   opacity: 0;
   animation: char-appear 0.001s steps(1, end) var(--char-delay) forwards;
 }
@@ -70,11 +71,13 @@ body:has(.landing),
   from, to { opacity: 1; }
 }
 
-/* Each letter snaps in and carries its own cursor for exactly 0.1s —
-   the cursor disappears just as the next letter (and its cursor) appears.
-   CSS custom property --char-delay is inherited by the ::after pseudo-element. */
+/* Absolutely positioned so the cursor takes up no layout space —
+   this prevents invisible cursors from adding gaps between letters. */
 .landing-wordmark-char::after {
   content: '▍';
+  position: absolute;
+  left: 100%;
+  top: 0;
   opacity: 0;
   animation: cursor-char 0.1s linear var(--char-delay);
   /* no fill-mode: snaps back to opacity:0 once the next char takes over */
@@ -82,7 +85,6 @@ body:has(.landing),
 
 /* Last char's cursor appears with the letter and transitions to slow blink */
 .landing-wordmark-char--last::after {
-  margin-left: 2px;
   animation:
     cursor-appear 0.001s steps(1, end) var(--char-delay) forwards,
     cursor-blink 2.8s ease-in-out 1.25s infinite;
