@@ -166,6 +166,25 @@ body:has(.landing),
   line-height: 1.5;
 }
 
+/* ── Copyright ───────────────────────────────────────────────────────────── */
+
+.landing-copyright {
+  font-size: 0.75rem;
+  color: var(--text-muted, #555);
+  margin: 0;
+}
+
+/* Desktop: sits at the bottom of the hero column */
+.landing-copyright--hero {
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+/* Mobile: shown below the auth panel, hidden version in hero is suppressed */
+.landing-copyright--mobile {
+  display: none;
+}
+
 /* ── Right auth panel ─────────────────────────────────────────────────────── */
 
 .landing-auth {
@@ -237,5 +256,11 @@ body:has(.landing),
     justify-content: flex-start;
     opacity: 1;
     animation: none;
+  }
+
+  .landing-copyright--hero   { display: none; }
+  .landing-copyright--mobile {
+    display: block;
+    padding: 0 1.5rem 2rem;
   }
 }
