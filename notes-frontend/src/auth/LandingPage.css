@@ -1,3 +1,11 @@
+/* Override the app-wide overflow:hidden so the landing page can scroll */
+html:has(.landing),
+body:has(.landing),
+#root:has(.landing) {
+  overflow: auto;
+  height: auto;
+}
+
 .landing {
   display: flex;
   min-height: 100vh;
@@ -68,7 +76,7 @@
 /* ── Right auth panel ─────────────────────────────────────────────────────── */
 
 .landing-auth {
-  flex: 0 0 400px;
+  flex: 0 0 600px;
   display: flex;
   align-items: center;
   justify-content: center;
