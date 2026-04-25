@@ -195,7 +195,7 @@ body:has(.landing),
   flex-direction: column;
   align-items: center;
   width: 100%;
-  transform: translateY(12%);
+  transform: translateY(6%);
 }
 
 /* Remove the default 360px cap — card fills the panel */
