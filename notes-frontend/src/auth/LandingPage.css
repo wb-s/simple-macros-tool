@@ -31,6 +31,11 @@ body:has(.landing),
   50%       { opacity: 0; }
 }
 
+@keyframes panel-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 .landing-wordmark,
 .landing-headline,
 .landing-subtext,
@@ -44,16 +49,20 @@ body:has(.landing),
 .landing-subtext   { animation-delay: 0.35s; }
 
 /* Feature callouts stagger after subtext */
+/* Hero fully visible at ~1.25s (last feature: 0.74s delay + 0.5s duration) */
 .landing-feature:nth-child(1) { animation-delay: 0.5s;  }
 .landing-feature:nth-child(2) { animation-delay: 0.62s; }
 .landing-feature:nth-child(3) { animation-delay: 0.74s; }
 
-/* Blinking cursor after the wordmark */
+/* Cursor starts invisible (opacity:0 on element), then begins blinking once
+   the hero has finished loading. step-end means it snaps to opacity:1
+   at the animation start, then blinks from there. */
 .landing-wordmark::after {
   content: '▍';
   margin-left: 3px;
-  animation: cursor-blink 1s step-start infinite;
-  animation-delay: 1s; /* start blinking once the wordmark has settled */
+  opacity: 0;
+  animation: cursor-blink 1s step-end infinite;
+  animation-delay: 1.25s;
 }
 
 /* ── Left hero panel ──────────────────────────────────────────────────────── */
@@ -125,6 +134,9 @@ body:has(.landing),
   justify-content: center;
   padding: 3rem 1.5rem;
   border-left: 1px solid var(--border, #2a2a2a);
+  opacity: 0;
+  animation: panel-fade-in 0.6s ease forwards;
+  animation-delay: 1.25s;
 }
 
 /* Remove the default 360px cap — card fills the panel */
