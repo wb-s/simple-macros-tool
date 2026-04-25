@@ -70,6 +70,7 @@ export const api = {
     req('POST', `/workspaces/${wsId}/notes/${noteId}/entries/sync`, {
       client_rev: clientRev,
       entries,
+      client_date: new Date().toLocaleDateString('en-CA'),
     }),
 
   // AI key management
@@ -89,7 +90,7 @@ export async function streamChat(message, provider, keySource, onChunk, onDone, 
   const res = await fetch(`${BASE}${endpoint}`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ message, provider }),
+    body: JSON.stringify({ message, provider, client_date: new Date().toLocaleDateString('en-CA') }),
   });
   if (!res.ok) {
     const text = await res.text();

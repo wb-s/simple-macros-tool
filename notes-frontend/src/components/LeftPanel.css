@@ -1,8 +1,8 @@
 /* ── Panel shell ─────────────────────────────────────────────────────────── */
 .left-panel {
   width: 240px;
-  min-width: 240px;
-  max-width: 240px;
+  min-width: 160px;
+  max-width: 400px;
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -72,6 +72,7 @@
   user-select: none;
   transition: background 0.1s;
   border-radius: 0;
+  touch-action: manipulation;
 }
 
 .workspace-row:hover {
@@ -110,6 +111,7 @@
   cursor: pointer;
   user-select: none;
   transition: background 0.1s;
+  touch-action: manipulation;
 }
 
 .file-row:hover {
@@ -136,6 +138,20 @@
   font-size: 13px;
   color: #6b7280;
   cursor: default;
+}
+
+/* ── Mobile long-press rename input ─────────────────────────────────────── */
+.file-rename-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px; /* 16px prevents iOS Safari auto-zoom */
+  font-family: inherit;
+  color: #374151;
+  background: #ffffff;
+  border: 1px solid #3b82f6;
+  border-radius: 3px;
+  padding: 1px 5px;
+  outline: none;
 }
 
 /* ── Row actions ─────────────────────────────────────────────────────────── */

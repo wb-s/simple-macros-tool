@@ -1,5 +1,6 @@
 import uuid
 import logging
+from datetime import date as _date
 from fastapi import HTTPException
 from app.db.pool import get_conn
 
@@ -122,7 +123,7 @@ async def list_entries(
 
 
 async def sync_entries(
-    user_id: str, workspace_id: str, note_id: str, body: SyncRequest
+    user_id: str, workspace_id: str, note_id: str, body: SyncRequest,
 ) -> SyncResponse:
     if len(body.entries) > 500:
         raise HTTPException(status_code=400, detail="Entry limit reached (500)")
@@ -130,6 +131,8 @@ async def sync_entries(
     uid = uuid.UUID(user_id)
     wid = _parse_uuid(workspace_id, "workspace_id")
     nid = _parse_uuid(note_id, "note_id")
+
+    client_date = _date.fromisoformat(body.client_date) if body.client_date else None
 
     async with get_conn() as conn:
         await _verify_workspace(conn, wid, uid)
@@ -164,19 +167,21 @@ async def sync_entries(
                 await conn.execute(
                     """
                     INSERT INTO entry_raw
-                        (id, note_id, workspace_id, user_id, raw_text, position, collapsed)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7)
+                        (id, note_id, workspace_id, user_id, raw_text, position, collapsed, client_date)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                     ON CONFLICT (id) DO UPDATE SET
-                        raw_text   = EXCLUDED.raw_text,
-                        position   = EXCLUDED.position,
-                        collapsed  = EXCLUDED.collapsed,
-                        updated_at = CASE
+                        raw_text    = EXCLUDED.raw_text,
+                        position    = EXCLUDED.position,
+                        collapsed   = EXCLUDED.collapsed,
+                        client_date = COALESCE(EXCLUDED.client_date, entry_raw.client_date),
+                        updated_at  = CASE
                             WHEN entry_raw.raw_text IS DISTINCT FROM EXCLUDED.raw_text
                             THEN NOW()
                             ELSE entry_raw.updated_at
                         END
                     """,
                     entry_id, nid, wid, uid, entry.text, position, entry.collapsed,
+                    client_date,
                 )
 
                 if old_text is None:

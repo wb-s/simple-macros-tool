@@ -19,7 +19,7 @@ function loadLocalState() {
   }
 }
 
-export default function ChatPanel() {
+export default function ChatPanel({ style }) {
   const local = loadLocalState();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -189,7 +189,7 @@ export default function ChatPanel() {
   const setNewKeyVal = activeProvider === 'anthropic' ? setNewAnthropicKey : setNewOpenAiKey;
 
   return (
-    <div className="chat-panel">
+    <div className="chat-panel" style={style}>
       <div className="chat-header">
         <div className="chat-header-left">
           <span className="chat-title">Agent</span>

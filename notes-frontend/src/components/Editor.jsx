@@ -317,10 +317,9 @@ export default function Editor({ file, fileLoading, onSave, onRename, onShareCha
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (!file) {
-    if (fileLoading) return <div className="editor editor--empty" />;
     return (
       <div className="editor editor--empty">
-        <p>Select a file to start editing</p>
+        <p>{fileLoading ? 'Loading…' : 'Select a file to start editing'}</p>
       </div>
     );
   }

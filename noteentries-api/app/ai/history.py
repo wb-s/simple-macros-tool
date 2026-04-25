@@ -23,13 +23,13 @@ async def get_history(user_id: str, limit: int = 100) -> list[dict]:
             LEFT JOIN user_settings us ON us.user_id = cm.user_id
             WHERE cm.user_id = $1
               AND (us.chat_cleared_at IS NULL OR cm.created_at > us.chat_cleared_at)
-            ORDER BY cm.created_at ASC
+            ORDER BY cm.created_at DESC
             LIMIT $2
             """,
             uid,
             limit,
         )
-    return [dict(r) for r in rows]
+    return [dict(r) for r in reversed(rows)]
 
 
 async def clear_history(user_id: str) -> None:

@@ -14,6 +14,7 @@ class EntryIn(BaseModel):
 class SyncRequest(BaseModel):
     client_rev: int
     entries: list[EntryIn]
+    client_date: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
 
     @field_validator("entries")
     @classmethod

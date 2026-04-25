@@ -33,6 +33,7 @@ export default function LeftPanel({
   onDeleteAccount,
   onChangePassword,
   onExportData,
+  style,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -111,7 +112,7 @@ export default function LeftPanel({
   }
 
   return (
-    <div className="left-panel">
+    <div className="left-panel" style={style}>
       <div className="left-panel-header">
         <InlineEdit
           value={panelTitle}
@@ -380,21 +381,87 @@ function WorkspaceItem({
 
 function FileItem({ file, isActive, onSelect, onRename, onDelete }) {
   const [hovered, setHovered] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(file.name);
+  const longPressRef = useRef(null);
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+
+  function commitRename() {
+    setRenaming(false);
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== file.name) onRename(trimmed);
+    else setDraft(file.name);
+  }
+
+  function handleTouchStart() {
+    longPressRef.current = setTimeout(() => {
+      longPressRef.current = null;
+      setDraft(file.name);
+      setRenaming(true);
+    }, 500);
+  }
+
+  function handleTouchEnd(e) {
+    if (longPressRef.current !== null) {
+      // Timer still running — this was a short tap, not a long press
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+      e.preventDefault(); // prevent iOS synthetic click from also firing onClick
+      onSelect();
+    }
+    // If ref is null the timer already fired (long press) — do nothing
+  }
+
+  function handleTouchMove() {
+    // User scrolled — cancel long press without opening the file
+    if (longPressRef.current !== null) {
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
+  }
+
+  if (isMobile && renaming) {
+    return (
+      <div className="file-row">
+        <span className="file-icon">◦</span>
+        <input
+          className="file-rename-input"
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitRename();
+            if (e.key === 'Escape') { setRenaming(false); setDraft(file.name); }
+            e.stopPropagation();
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
       className={`file-row${isActive ? ' file-row--active' : ''}`}
       onClick={onSelect}
+      onTouchStart={isMobile ? handleTouchStart : undefined}
+      onTouchEnd={isMobile ? handleTouchEnd : undefined}
+      onTouchMove={isMobile ? handleTouchMove : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       <span className="file-icon">◦</span>
-      <InlineEdit
-        value={file.name}
-        onCommit={onRename}
-        trigger="dblclick"
-        className="file-name"
-      />
+      {isMobile ? (
+        <span className="file-name">{file.name}</span>
+      ) : (
+        <InlineEdit
+          value={file.name}
+          onCommit={onRename}
+          trigger="dblclick"
+          className="file-name"
+        />
+      )}
       <button
         className="icon-btn icon-btn--sm icon-btn--danger"
         title="Delete File"

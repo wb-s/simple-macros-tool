@@ -142,6 +142,17 @@ Prior chat turns are now loaded from `chat_messages` and passed to the Anthropic
 
 ---
 
+## Phase 8 — AI Tool Reliability & Timezone Fixes (2026-04-22)
+
+### 20. `client_date` validated on sync and chat endpoints
+**Files:** `app/entries/schemas.py`, `app/ai/schemas.py`
+
+Two new optional `client_date` fields were added to `SyncRequest` and `ChatRequest` to carry the user's local date from the browser. Both are validated with `Field(pattern=r'^\d{4}-\d{2}-\d{2}$')` — any value not matching `YYYY-MM-DD` is rejected with a 422 before reaching service logic.
+
+The field is user-supplied but its impact is intentionally limited: in the sync pipeline it is stored on `entry_raw` and used only to resolve relative date tokens ("today", "yesterday") in the entry parser. In the chat pipeline it appears in the system prompt as plain text. In neither case does it affect SQL queries, auth decisions, or any security boundary. A user spoofing their own date would only cause incorrect date resolution for their own entries.
+
+---
+
 ## Phase 2 — Production Hardening (pending)
 
 See open items in production readiness review:

@@ -1,10 +1,15 @@
 import json
 import anthropic
 import openai
+from datetime import date as _date
 from app.ai.tools import TOOL_DEFINITIONS, OPENAI_TOOL_DEFINITIONS, execute_tool
 from app.ai.history import get_history
 
-SYSTEM_PROMPT = """You are a helpful fitness and nutrition assistant with access to the user's workout and meal logs.
+def build_system_prompt(client_date: str | None = None) -> str:
+    today = client_date or _date.today().isoformat()
+    return f"""You are a helpful fitness and nutrition assistant with access to the user's workout and meal logs.
+
+Today's date is {today}. This is authoritative — always use this date when resolving relative terms like "today", "yesterday", "this week", and "this month". Do not infer the current date from anything in the conversation history, as prior exchanges may have occurred on different days.
 
 When answering questions:
 - Always use the available tools to fetch real data before answering. Do not guess or make up numbers.
@@ -16,10 +21,57 @@ When answering questions:
 
 The data you access is personal health information belonging solely to this user. Never reference or compare it with any other user's data."""
 
+
+def _build_prior_messages(history_rows: list[dict], today: _date | None = None) -> list[dict]:
+    """
+    Convert stored history rows into a message list, injecting a date-change
+    marker whenever the conversation crosses a day boundary. This prevents the
+    model from inferring the current date from stale references in older turns.
+
+    today is the user's local date (from client_date). Any message whose UTC
+    created_at date is >= today is clamped to today — this prevents UTC
+    roll-overs from injecting a marker one day in the future.
+    """
+    prior: list[dict] = []
+    last_date: _date | None = None
+
+    for row in history_rows:
+        if row["role"] not in ("user", "assistant"):
+            continue
+
+        row_date: _date | None = None
+        created_at = row.get("created_at")
+        if created_at is not None:
+            try:
+                row_date = created_at.date() if hasattr(created_at, "date") else _date.fromisoformat(str(created_at)[:10])
+            except (ValueError, AttributeError):
+                pass
+
+        # Clamp to today so UTC timestamps that have rolled over to tomorrow
+        # are treated as "today" rather than injecting a future-date marker.
+        if row_date and today and row_date > today:
+            row_date = today
+
+        if row_date and row_date != last_date:
+            if prior:  # don't insert a marker before the very first message
+                marker = f"[The following messages were sent on {row_date.isoformat()}]"
+                prior.append({"role": "user", "content": marker})
+                prior.append({"role": "assistant", "content": "Understood."})
+            last_date = row_date
+
+        prior.append({"role": row["role"], "content": row["content"]})
+
+    # Ensure prior turns end with an assistant message so appending the new
+    # user message never creates two consecutive user turns.
+    while prior and prior[-1]["role"] == "user":
+        prior.pop()
+
+    return prior
+
 _MAX_TOOL_ITERATIONS = 15
 
 
-async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
+async def stream_anthropic_chat(api_key: str, user_id: str, message: str, client_date: str | None = None):
     """
     Async generator that yields SSE-formatted strings.
 
@@ -31,20 +83,11 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
     """
     client = anthropic.AsyncAnthropic(api_key=api_key)
 
-    # Build message list from stored history (user + assistant turns only —
-    # tool_call rows are UI-display records and are not valid Anthropic message format).
+    # Build message list from stored history, with day-change markers injected
+    # at date boundaries to prevent stale date inference across sessions.
     history_rows = await get_history(user_id)
-    prior = [
-        {"role": r["role"], "content": r["content"]}
-        for r in history_rows
-        if r["role"] in ("user", "assistant")
-    ]
-    # Ensure prior turns end with an assistant message so appending the new
-    # user message never creates two consecutive user turns (can happen if a
-    # previous stream crashed before the assistant response was saved).
-    while prior and prior[-1]["role"] == "user":
-        prior.pop()
-
+    today = _date.fromisoformat(client_date) if client_date else _date.today()
+    prior = _build_prior_messages(history_rows, today)
     messages = prior + [{"role": "user", "content": message}]
 
     iterations = 0
@@ -52,7 +95,7 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
         async with client.messages.stream(
             model="claude-sonnet-4-6",
             max_tokens=4096,
-            system=SYSTEM_PROMPT,
+            system=build_system_prompt(client_date),
             messages=messages,
             tools=TOOL_DEFINITIONS,
         ) as stream:
@@ -89,7 +132,7 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str):
     yield "data: [DONE]\n\n"
 
 
-async def stream_openai_chat(api_key: str, user_id: str, message: str):
+async def stream_openai_chat(api_key: str, user_id: str, message: str, client_date: str | None = None):
     """
     Async generator that yields SSE-formatted strings using the OpenAI API.
 
@@ -100,15 +143,9 @@ async def stream_openai_chat(api_key: str, user_id: str, message: str):
     client = openai.AsyncOpenAI(api_key=api_key)
 
     history_rows = await get_history(user_id)
-    prior = [
-        {"role": r["role"], "content": r["content"]}
-        for r in history_rows
-        if r["role"] in ("user", "assistant")
-    ]
-    while prior and prior[-1]["role"] == "user":
-        prior.pop()
-
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + prior + [{"role": "user", "content": message}]
+    today = _date.fromisoformat(client_date) if client_date else _date.today()
+    prior = _build_prior_messages(history_rows, today)
+    messages = [{"role": "system", "content": build_system_prompt(client_date)}] + prior + [{"role": "user", "content": message}]
 
     iterations = 0
     while True:

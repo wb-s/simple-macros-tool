@@ -103,6 +103,45 @@ export default function App() {
   /></AgreementGate>;
 }
 
+const clamp = (val, min, max) => Math.min(Math.max(val, min), max);
+
+function PanelDivider({ onDrag }) {
+  const dragging = useRef(false);
+  const startX = useRef(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleMouseDown = useCallback((e) => {
+    e.preventDefault();
+    dragging.current = true;
+    startX.current = e.clientX;
+    setIsDragging(true);
+
+    function onMouseMove(ev) {
+      if (!dragging.current) return;
+      const delta = ev.clientX - startX.current;
+      startX.current = ev.clientX;
+      onDrag(delta);
+    }
+
+    function onMouseUp() {
+      dragging.current = false;
+      setIsDragging(false);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }, [onDrag]);
+
+  return (
+    <div
+      className={`panel-divider${isDragging ? ' panel-divider--dragging' : ''}`}
+      onMouseDown={handleMouseDown}
+    />
+  );
+}
+
 // Separated so hooks don't violate rules-of-hooks with early returns above
 function AppShell({
   user, signOut, deleteAccount, updatePassword,
@@ -116,6 +155,28 @@ function AppShell({
   isMobile,
   workspacesRef, noteDataRef, saveTimerRef,
 }) {
+  const [leftWidth, setLeftWidth] = useState(
+    () => parseInt(localStorage.getItem('leftPanelWidth') ?? '240', 10)
+  );
+  const [rightWidth, setRightWidth] = useState(
+    () => parseInt(localStorage.getItem('rightPanelWidth') ?? '347', 10)
+  );
+
+  useEffect(() => {
+    localStorage.setItem('leftPanelWidth', String(leftWidth));
+  }, [leftWidth]);
+
+  useEffect(() => {
+    localStorage.setItem('rightPanelWidth', String(rightWidth));
+  }, [rightWidth]);
+
+  const handleLeftDrag = useCallback((delta) => {
+    setLeftWidth((w) => clamp(w + delta, 160, 400));
+  }, []);
+
+  const handleRightDrag = useCallback((delta) => {
+    setRightWidth((w) => clamp(w - delta, 220, 1000));
+  }, []);
   // ── Initial load ─────────────────────────────────────────────────────────
   useEffect(() => {
     async function loadAll() {
@@ -441,8 +502,9 @@ function AppShell({
         onDeleteAccount={deleteAccount}
         onChangePassword={updatePassword}
         onExportData={api.exportData}
+        style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}
       />
-      <div className="panel-divider" />
+      <PanelDivider onDrag={handleLeftDrag} />
       <Editor
         key={activeFileId}
         file={activeFile}
@@ -452,8 +514,8 @@ function AppShell({
         onRename={(name) => renameFile(activeFileId, name)}
         validationSpec={validationSpec}
       />
-      <div className="panel-divider" />
-      <ChatPanel />
+      <PanelDivider onDrag={handleRightDrag} />
+      <ChatPanel style={{ width: rightWidth, minWidth: rightWidth, maxWidth: rightWidth }} />
     </div>
   );
 }
