@@ -34,6 +34,7 @@ export default function ChatPanel({ style }) {
   const [keySource, setKeySource] = useState(local.keySource);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const didFirstScroll = useRef(false);
 
   useEffect(() => {
     api.listAiKeys().then(setKeys).catch(() => {});
@@ -41,7 +42,10 @@ export default function ChatPanel({ style }) {
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length === 0) return;
+    const behavior = didFirstScroll.current ? 'smooth' : 'instant';
+    didFirstScroll.current = true;
+    bottomRef.current?.scrollIntoView({ behavior });
   }, [messages]);
 
   const keyFor = (provider) => keys.find((k) => k.provider === provider);
