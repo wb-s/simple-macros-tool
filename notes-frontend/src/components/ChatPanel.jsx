@@ -22,6 +22,7 @@ function loadLocalState() {
 export default function ChatPanel({ style }) {
   const local = loadLocalState();
   const [messages, setMessages] = useState([]);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -38,7 +39,10 @@ export default function ChatPanel({ style }) {
 
   useEffect(() => {
     api.listAiKeys().then(setKeys).catch(() => {});
-    api.getMessages().then((rows) => setMessages(dbRowsToMessages(rows))).catch(() => {});
+    api.getMessages()
+      .then((rows) => setMessages(dbRowsToMessages(rows)))
+      .catch(() => {})
+      .finally(() => setMessagesLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -292,7 +296,7 @@ export default function ChatPanel({ style }) {
         if (window.getSelection()?.toString()) return;
         inputRef.current?.focus();
       }}>
-        {messages.length === 0 ? (
+        {messagesLoaded && messages.length === 0 ? (
           <div className="chat-placeholder">
             <div className="chat-placeholder-icon">✦</div>
             <p className="chat-placeholder-text">
