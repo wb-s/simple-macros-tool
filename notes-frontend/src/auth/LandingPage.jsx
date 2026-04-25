@@ -87,10 +87,12 @@ export default function LandingPage() {
       </div>
 
       <div className="landing-auth">
-        <AuthPage embedded />
-        <p className="landing-copyright">
-          © Macros App by undergroundstudios.io 2026
-        </p>
+        <div className="landing-auth-inner">
+          <AuthPage embedded />
+          <p className="landing-copyright">
+            © Macros App by undergroundstudios.io 2026
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -169,13 +169,10 @@ body:has(.landing),
 /* ── Copyright ───────────────────────────────────────────────────────────── */
 
 .landing-copyright {
-  position: absolute;
-  bottom: 1.5rem;
-  left: 0;
-  right: 0;
   font-size: 0.75rem;
   color: var(--text-muted, #555);
   margin: 0;
+  padding-top: 1.25rem;
   text-align: center;
 }
 
@@ -183,7 +180,6 @@ body:has(.landing),
 
 .landing-auth {
   flex: 1 1 40%;
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -192,6 +188,13 @@ body:has(.landing),
   opacity: 0;
   animation: panel-fade-in 0.6s ease forwards;
   animation-delay: 1.25s;
+}
+
+.landing-auth-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
 /* Remove the default 360px cap — card fills the panel */
@@ -253,9 +256,5 @@ body:has(.landing),
     animation: none;
   }
 
-  .landing-copyright {
-    position: static;
-    padding-top: 1.5rem;
-  }
 
 }
