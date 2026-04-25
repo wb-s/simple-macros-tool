@@ -21,13 +21,20 @@ export default function MobileShell({
   activeFile, onSave, onShareChange, onRename, validationSpec,
   user, onSignOut, onDeleteAccount, onChangePassword, onExportData, fileLoading,
 }) {
-  const [activeTab, setActiveTab] = useState('files');
+  const [activeTab, setActiveTab] = useState(
+    () => localStorage.getItem('mobileActiveTab') || 'files'
+  );
+
+  const handleTabChange = useCallback((tab) => {
+    setActiveTab(tab);
+    localStorage.setItem('mobileActiveTab', tab);
+  }, []);
 
   // Auto-navigate to entries panel when a file is selected
   const handleSelectFile = useCallback((fileId, workspaceId) => {
     onSelectFile(fileId, workspaceId);
-    setActiveTab('entries');
-  }, [onSelectFile]);
+    handleTabChange('entries');
+  }, [onSelectFile, handleTabChange]);
 
   return (
     <div className="mobile-shell">
@@ -74,7 +81,7 @@ export default function MobileShell({
           <button
             key={tab.id}
             className={`mobile-tab-btn${activeTab === tab.id ? ' mobile-tab-btn--active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => handleTabChange(tab.id)}
           >
             <span className="mobile-tab-icon">{tab.icon}</span>
             <span className="mobile-tab-label">{tab.label}</span>
