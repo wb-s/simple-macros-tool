@@ -6,6 +6,11 @@
   background: var(--bg, #1a1a1a);
 }
 
+/* When AuthPage is embedded inside LandingPage, skip the full-screen backdrop */
+.auth-embedded {
+  display: contents;
+}
+
 .auth-card {
   width: 100%;
   max-width: 360px;

@@ -14,7 +14,7 @@ function validatePassword(password) {
   return PASSWORD_RULES.every((r) => r.test(password));
 }
 
-export default function AuthPage() {
+export default function AuthPage({ embedded = false }) {
   const { signIn, signUp, signInWithGitHub, resetPassword } = useAuth();
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
   const [email, setEmail] = useState('');
@@ -76,7 +76,7 @@ export default function AuthPage() {
 
   if (resetSent) {
     return (
-      <div className="auth-backdrop">
+      <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
         <div className="auth-card">
           <h1 className="auth-title">Check your email</h1>
           <p className="auth-confirm-msg">
@@ -93,7 +93,7 @@ export default function AuthPage() {
 
   if (registered) {
     return (
-      <div className="auth-backdrop">
+      <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
         <div className="auth-card">
           <h1 className="auth-title">Check your email</h1>
           <p className="auth-confirm-msg">
@@ -110,7 +110,7 @@ export default function AuthPage() {
 
   if (mode === 'reset') {
     return (
-      <div className="auth-backdrop">
+      <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
         <div className="auth-card">
           <h1 className="auth-title">Reset your password</h1>
           <form className="auth-form" onSubmit={handleSubmit}>
