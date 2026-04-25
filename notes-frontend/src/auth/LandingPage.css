@@ -80,13 +80,14 @@ body:has(.landing),
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 3rem 3rem 3rem 1rem;
+  padding: 3rem 2rem;
   border-left: 1px solid var(--border, #2a2a2a);
 }
 
-/* Let the card fill the panel width instead of being capped at 360px */
+/* Card is ~50% wider than the standalone 360px default */
 .landing-auth .auth-card {
-  max-width: 100%;
+  width: 100%;
+  max-width: 540px;
 }
 
 /* Divider between hero and auth */
