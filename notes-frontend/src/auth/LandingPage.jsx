@@ -29,8 +29,8 @@ export default function LandingPage() {
           just write naturally and let the app do the rest.
         </p>
         <div className="landing-features">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="landing-feature">
+          {FEATURES.map((f, i) => (
+            <div key={f.title} className="landing-feature" style={{ '--i': i }}>
               <span className="landing-feature-title">{f.title}</span>
               <span className="landing-feature-desc">{f.desc}</span>
             </div>
