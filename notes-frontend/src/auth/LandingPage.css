@@ -85,7 +85,7 @@ body:has(.landing),
 }
 
 /* Remove the default 360px cap — card fills the panel */
-.landing-auth .auth-card {
+.auth-card--embedded {
   width: 100%;
   max-width: none;
 }
