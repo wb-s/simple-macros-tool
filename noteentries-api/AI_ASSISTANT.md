@@ -152,3 +152,8 @@ User:      [The following messages were sent on 2026-04-23]
 Assistant: Understood.
 ```
 This gives the model explicit temporal context for each block of prior conversation, making it clear that older exchanges happened on a different day and their date references are not current.
+
+**Follow-up fix (2026-04-24) — UTC roll-over caused markers to show a future date:**
+`created_at` timestamps are stored in UTC. A message sent late in the user's local day may have a UTC `created_at` one day ahead of the user's actual date — causing the injected marker to say "April 25" when the user's local date was April 24, making the model think the current date was April 25.
+
+Fixed by passing `today` (derived from `client_date`) into `_build_prior_messages` and clamping any `row_date > today` to `today` before computing the marker. UTC roll-overs are now treated as belonging to the user's current day rather than the next.

@@ -22,11 +22,15 @@ When answering questions:
 The data you access is personal health information belonging solely to this user. Never reference or compare it with any other user's data."""
 
 
-def _build_prior_messages(history_rows: list[dict]) -> list[dict]:
+def _build_prior_messages(history_rows: list[dict], today: _date | None = None) -> list[dict]:
     """
     Convert stored history rows into a message list, injecting a date-change
     marker whenever the conversation crosses a day boundary. This prevents the
     model from inferring the current date from stale references in older turns.
+
+    today is the user's local date (from client_date). Any message whose UTC
+    created_at date is >= today is clamped to today — this prevents UTC
+    roll-overs from injecting a marker one day in the future.
     """
     prior: list[dict] = []
     last_date: _date | None = None
@@ -42,6 +46,11 @@ def _build_prior_messages(history_rows: list[dict]) -> list[dict]:
                 row_date = created_at.date() if hasattr(created_at, "date") else _date.fromisoformat(str(created_at)[:10])
             except (ValueError, AttributeError):
                 pass
+
+        # Clamp to today so UTC timestamps that have rolled over to tomorrow
+        # are treated as "today" rather than injecting a future-date marker.
+        if row_date and today and row_date > today:
+            row_date = today
 
         if row_date and row_date != last_date:
             if prior:  # don't insert a marker before the very first message
@@ -77,7 +86,8 @@ async def stream_anthropic_chat(api_key: str, user_id: str, message: str, client
     # Build message list from stored history, with day-change markers injected
     # at date boundaries to prevent stale date inference across sessions.
     history_rows = await get_history(user_id)
-    prior = _build_prior_messages(history_rows)
+    today = _date.fromisoformat(client_date) if client_date else _date.today()
+    prior = _build_prior_messages(history_rows, today)
     messages = prior + [{"role": "user", "content": message}]
 
     iterations = 0
@@ -133,7 +143,8 @@ async def stream_openai_chat(api_key: str, user_id: str, message: str, client_da
     client = openai.AsyncOpenAI(api_key=api_key)
 
     history_rows = await get_history(user_id)
-    prior = _build_prior_messages(history_rows)
+    today = _date.fromisoformat(client_date) if client_date else _date.today()
+    prior = _build_prior_messages(history_rows, today)
     messages = [{"role": "system", "content": build_system_prompt(client_date)}] + prior + [{"role": "user", "content": message}]
 
     iterations = 0
