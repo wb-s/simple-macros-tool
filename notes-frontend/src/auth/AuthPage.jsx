@@ -143,7 +143,7 @@ export default function AuthPage({ embedded = false }) {
 
   return (
     <div className={embedded ? 'auth-embedded' : 'auth-backdrop'}>
-      <div className="auth-card">
+      <div className={`auth-card${embedded ? ' auth-card--embedded' : ''}`}>
         <h1 className="auth-title">{mode === 'login' ? 'Log in' : 'Create account'}</h1>
 
         <form className="auth-form" onSubmit={handleSubmit}>

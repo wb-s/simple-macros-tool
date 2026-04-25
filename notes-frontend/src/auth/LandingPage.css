@@ -1,16 +1,109 @@
-/* Override the app-wide overflow:hidden so the landing page can scroll */
+/* Override the app-wide overflow:hidden so the landing page can scroll,
+   and set dark background so overscroll/chrome gaps don't expose white. */
 html:has(.landing),
 body:has(.landing),
 #root:has(.landing) {
   overflow: auto;
   height: auto;
+  background: #1a1a1a;
 }
+
 
 .landing {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg, #1a1a1a);
   color: var(--text, #e8e8e8);
+}
+
+/* ── Animations ──────────────────────────────────────────────────────────── */
+
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+@keyframes panel-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.landing-headline,
+.landing-subtext,
+.landing-feature {
+  opacity: 0;
+  animation: hero-fade-up 0.5s ease forwards;
+}
+
+.landing-headline  { animation-delay: 0.2s;  }
+.landing-subtext   { animation-delay: 0.35s; }
+
+/* Each letter snaps in like a keypress */
+.landing-wordmark-char {
+  position: relative;
+  line-height: 1;
+  opacity: 0;
+  animation: char-appear 0.001s steps(1, end) var(--char-delay) forwards;
+}
+
+@keyframes char-appear {
+  to { opacity: 1; }
+}
+
+/* Feature callouts stagger after subtext */
+/* Hero fully visible at ~1.25s (last feature: 0.74s delay + 0.5s duration) */
+.landing-feature:nth-child(1) { animation-delay: 0.5s;  }
+.landing-feature:nth-child(2) { animation-delay: 0.62s; }
+.landing-feature:nth-child(3) { animation-delay: 0.74s; }
+
+@keyframes cursor-appear {
+  to { opacity: 1; }
+}
+
+@keyframes cursor-char {
+  from, to { opacity: 1; }
+}
+
+/* CSS-drawn block cursor — no character, so no font metric mismatches.
+   Absolutely positioned so it takes up no layout space between letters. */
+.landing-wordmark-char::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-51%);
+  width: 0.35em;
+  height: 0.72em;
+  background: currentColor;
+  opacity: 0;
+  animation: cursor-char 0.1s linear var(--char-delay);
+  /* no fill-mode: snaps back to opacity:0 once the next char takes over */
+}
+
+/* Last char's cursor appears with the letter and transitions to slow blink */
+.landing-wordmark-char--last::after {
+  animation:
+    cursor-appear 0.001s steps(1, end) var(--char-delay) forwards,
+    cursor-blink 2.8s ease-in-out 1.25s infinite;
+}
+
+/* Desktop font metrics place the baseline slightly lower in the em square,
+   so nudge the cursor down a touch to stay visually centered with the text. */
+@media (min-width: 769px) {
+  .landing-wordmark-char::after {
+    transform: translateY(-47%);
+  }
 }
 
 /* ── Left hero panel ──────────────────────────────────────────────────────── */
@@ -73,6 +166,16 @@ body:has(.landing),
   line-height: 1.5;
 }
 
+/* ── Copyright ───────────────────────────────────────────────────────────── */
+
+.landing-copyright {
+  font-size: 0.75rem;
+  color: var(--text-muted, #555);
+  margin: 0;
+  padding-top: 1.25rem;
+  text-align: center;
+}
+
 /* ── Right auth panel ─────────────────────────────────────────────────────── */
 
 .landing-auth {
@@ -82,6 +185,17 @@ body:has(.landing),
   justify-content: center;
   padding: 3rem 1.5rem;
   border-left: 1px solid var(--border, #2a2a2a);
+  opacity: 0;
+  animation: panel-fade-in 0.6s ease forwards;
+  animation-delay: 1.25s;
+}
+
+.landing-auth-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  transform: translateY(6%);
 }
 
 /* Remove the default 360px cap — card fills the panel */
@@ -115,8 +229,22 @@ body:has(.landing),
     margin-bottom: 1.5rem;
   }
 
+  /* Features shown on mobile via scroll reveal (JS adds .is-visible) */
   .landing-features {
-    display: none;
+    display: flex;
+    margin-bottom: 2rem;
+  }
+
+  .landing-feature {
+    opacity: 0;
+    transform: translateY(12px);
+    animation: none;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+
+  .landing-feature.is-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   .landing-auth {
@@ -125,5 +253,13 @@ body:has(.landing),
     border-top: 1px solid var(--border, #2a2a2a);
     padding: 2rem 1.5rem 3rem;
     justify-content: flex-start;
+    opacity: 1;
+    animation: none;
   }
+
+  .landing-auth-inner {
+    transform: none;
+  }
+
+
 }
