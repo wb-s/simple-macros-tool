@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import AuthPage from './AuthPage.jsx';
 import './LandingPage.css';
 
@@ -17,12 +18,37 @@ const FEATURES = [
 ];
 
 export default function LandingPage() {
+  const featureRefs = useRef([]);
+
+  // Mobile only: reveal feature callouts as they scroll into view
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 768px)').matches) return;
+
+    const observers = featureRefs.current.map((el, i) => {
+      if (!el) return null;
+      const obs = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            setTimeout(() => el.classList.add('is-visible'), i * 120);
+            obs.unobserve(el);
+          }
+        },
+        { threshold: 0.2 }
+      );
+      obs.observe(el);
+      return obs;
+    });
+
+    return () => observers.forEach((obs) => obs?.disconnect());
+  }, []);
+
   return (
     <div className="landing">
       <div className="landing-hero">
         <p className="landing-wordmark">macros</p>
         <h1 className="landing-headline">
-          Track your nutrition and training, plain and simple.
+          Track your nutrition and training,{' '}
+          <span className="landing-headline-accent">plain and simple</span>.
         </h1>
         <p className="landing-subtext">
           A notebook-style logger that understands your data — no rigid templates,
@@ -30,7 +56,11 @@ export default function LandingPage() {
         </p>
         <div className="landing-features">
           {FEATURES.map((f, i) => (
-            <div key={f.title} className="landing-feature" style={{ '--i': i }}>
+            <div
+              key={f.title}
+              className="landing-feature"
+              ref={(el) => (featureRefs.current[i] = el)}
+            >
               <span className="landing-feature-title">{f.title}</span>
               <span className="landing-feature-desc">{f.desc}</span>
             </div>
