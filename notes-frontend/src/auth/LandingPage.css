@@ -16,7 +16,7 @@ body:has(.landing),
 /* ── Left hero panel ──────────────────────────────────────────────────────── */
 
 .landing-hero {
-  flex: 1 1 50%;
+  flex: 1 1 70%;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -76,12 +76,17 @@ body:has(.landing),
 /* ── Right auth panel ─────────────────────────────────────────────────────── */
 
 .landing-auth {
-  flex: 1 1 50%;
+  flex: 1 1 30%;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 3rem 3rem 3rem 1rem;
   border-left: 1px solid var(--border, #2a2a2a);
+}
+
+/* Let the card fill the panel width instead of being capped at 360px */
+.landing-auth .auth-card {
+  max-width: 100%;
 }
 
 /* Divider between hero and auth */
