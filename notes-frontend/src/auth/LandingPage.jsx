@@ -34,7 +34,7 @@ export default function LandingPage() {
             // wait for the hero animation to finish before revealing features.
             // If it came into view via scrolling, use the normal short stagger.
             const alreadyInView = Date.now() - mountTime < 200;
-            const baseDelay = alreadyInView ? 950 : 0;
+            const baseDelay = alreadyInView ? 900 : 0;
             setTimeout(() => el.classList.add('is-visible'), baseDelay + i * 120);
             obs.unobserve(el);
           }
