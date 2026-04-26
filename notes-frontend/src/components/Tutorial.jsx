@@ -16,6 +16,7 @@ function buildSteps(isMobile) {
       title: 'Workspaces',
       body: 'Your workspaces live here. Each workspace organizes a type of tracking — like Meals or Workouts.',
       target: '[data-tutorial="workspace-list"]',
+      placement: 'right',
     },
     {
       id: 'notes',
@@ -173,7 +174,26 @@ export default function Tutorial({
     const cardH = cardRef.current?.offsetHeight ?? 160;
     const cardW = cardRef.current?.offsetWidth ?? 300;
 
-    // Prefer below the spotlight; fall back to above
+    // Steps that target a full-height panel (editor) — pin to bottom-center
+    if (step.target === '[data-tutorial="editor"]') {
+      return {
+        position: 'fixed',
+        bottom: 24,
+        left: '50%',
+        transform: 'translateX(-50%)',
+      };
+    }
+
+    // Steps that should appear to the right of the spotlight
+    if (step.placement === 'right') {
+      const spaceRight = vw - rect.right;
+      if (spaceRight >= cardW + 16) {
+        const top = Math.max(12, Math.min(rect.top, vh - cardH - 12));
+        return { position: 'fixed', top, left: rect.right + 12 };
+      }
+    }
+
+    // Default: prefer below the spotlight; fall back to above
     const spaceBelow = vh - rect.bottom;
     const spaceAbove = rect.top;
 

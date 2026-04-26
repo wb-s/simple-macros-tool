@@ -14,7 +14,6 @@ from app.jobs.queue import enqueue_parse
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
-_MEAL_SAMPLE = "Breakfast: 2 scrambled eggs, toast with butter, black coffee"
 _WORKOUT_SAMPLE = "Bench press 3x10 @ 135lb, squat 3x8 @ 185lb, deadlift 1x5 @ 225lb"
 
 
@@ -53,28 +52,28 @@ async def _ensure_workspace_and_note(conn, user_id: uuid.UUID, ws_name: str) -> 
 async def _ensure_sample_entry(
     conn, user_id: uuid.UUID, ws_id: uuid.UUID, note_id: uuid.UUID, sample_text: str
 ) -> uuid.UUID:
-    """Insert sample entry if no entry with this exact text exists. Returns entry_id."""
+    """Insert sample entry if the note has no entries yet. Returns entry_id.
+
+    Idempotency is note-level (any existing entry = already set up) rather than
+    text-level, so a date header in the sample text doesn't break re-runs.
+    """
+    today = datetime.now(timezone.utc).date()
+
     existing = await conn.fetchrow(
-        "SELECT id FROM entry_raw WHERE note_id = $1 AND raw_text = $2",
-        note_id, sample_text,
+        "SELECT id FROM entry_raw WHERE note_id = $1 LIMIT 1",
+        note_id,
     )
     if existing:
         return existing["id"]
 
-    # Position after any existing entries
-    max_pos = await conn.fetchval(
-        "SELECT COALESCE(MAX(position), -1) FROM entry_raw WHERE note_id = $1",
-        note_id,
-    )
     entry_id = uuid.uuid4()
-    today = datetime.now(timezone.utc).date()
     await conn.execute(
         """
         INSERT INTO entry_raw
             (id, note_id, workspace_id, user_id, raw_text, position, collapsed, client_date)
-        VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7)
+        VALUES ($1, $2, $3, $4, $5, 0, FALSE, $6)
         """,
-        entry_id, note_id, ws_id, user_id, sample_text, max_pos + 1, today,
+        entry_id, note_id, ws_id, user_id, sample_text, today,
     )
     await conn.execute(
         """
@@ -91,12 +90,19 @@ async def _ensure_sample_entry(
 async def onboarding_setup(user_id: str = Depends(get_current_user)):
     uid = uuid.UUID(user_id)
 
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    meal_sample = (
+        f"{today_str}\n"
+        "Breakfast: 2 scrambled eggs, toast with butter, black coffee\n"
+        "Lunch: Peanut butter and jelly sandwich"
+    )
+
     async with get_conn() as conn:
         meals_ws_id, meals_note_id = await _ensure_workspace_and_note(conn, uid, "Meals")
         workouts_ws_id, workouts_note_id = await _ensure_workspace_and_note(conn, uid, "Workouts")
 
         meal_entry_id = await _ensure_sample_entry(
-            conn, uid, meals_ws_id, meals_note_id, _MEAL_SAMPLE
+            conn, uid, meals_ws_id, meals_note_id, meal_sample
         )
         workout_entry_id = await _ensure_sample_entry(
             conn, uid, workouts_ws_id, workouts_note_id, _WORKOUT_SAMPLE
