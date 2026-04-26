@@ -14,6 +14,7 @@ export default function AgreementGate({ children, onAccepted }) {
   }, []);
 
   useEffect(() => {
+    console.log('[tutorial] AgreementGate accepted changed:', accepted);
     if (accepted === true) onAccepted?.();
   }, [accepted]);
 

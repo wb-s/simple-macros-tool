@@ -234,9 +234,12 @@ function AppShell({
         }
 
         // Start tutorial for new users
+        console.log('[tutorial] tutorial_completed from settings:', settings.tutorial_completed);
         if (!settings.tutorial_completed) {
           try {
+            console.log('[tutorial] calling onboardingSetup...');
             const ob = await api.onboardingSetup();
+            console.log('[tutorial] onboardingSetup response:', ob);
             // Refresh workspaces — getSettings may have created them in parallel
             // with the initial getWorkspaces call, so they may not be in the list yet
             const refreshList = await api.getWorkspaces();
@@ -255,6 +258,7 @@ function AppShell({
             setWorkspaces(refreshedWorkspaces);
             setOnboardingData(ob);
             tutorialPendingRef.current = true;
+            console.log('[tutorial] onboardingData set, pending=true');
           } catch (err) {
             console.error('Onboarding setup failed:', err);
           }
@@ -271,6 +275,7 @@ function AppShell({
 
   // ── Start tutorial once onboarding is ready and agreement is confirmed ───
   useEffect(() => {
+    console.log('[tutorial] trigger effect — agreementAccepted:', agreementAccepted, 'pending:', tutorialPendingRef.current, 'onboardingData:', !!onboardingData);
     if (agreementAccepted && tutorialPendingRef.current && onboardingData) {
       tutorialPendingRef.current = false;
       setTutorialActive(true);
