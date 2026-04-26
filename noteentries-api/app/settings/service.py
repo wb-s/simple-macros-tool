@@ -19,8 +19,8 @@ async def get_settings(user_id: str) -> SettingsOut:
             ws_count = await conn.fetchval(
                 "SELECT COUNT(*) FROM workspaces WHERE user_id = $1", uid
             )
-            is_new_user = ws_count == 0
-            if is_new_user:
+            if ws_count == 0:
+                # Completely new account — create default workspaces and notes
                 note_name = datetime.now(timezone.utc).strftime("%B %Y")
                 for ws_name in _DEFAULT_WORKSPACES:
                     ws_row = await conn.fetchrow(
@@ -32,18 +32,28 @@ async def get_settings(user_id: str) -> SettingsOut:
                         "INSERT INTO notes (workspace_id, user_id, name) VALUES ($1, $2, $3)",
                         ws_row["id"], uid, note_name,
                     )
-                # Persist tutorial_completed=false so subsequent calls return the
-                # correct value even if this function is called again before the
-                # tutorial completes (e.g. if AppShell remounts mid-session).
-                await conn.execute(
-                    "INSERT INTO user_settings (user_id, tutorial_completed) "
-                    "VALUES ($1, FALSE) ON CONFLICT (user_id) DO NOTHING",
+                needs_tutorial = True
+            else:
+                # Has workspaces but no settings row — use entry count as the
+                # real signal. No entries means the account is still empty
+                # (tutorial not yet completed); existing users will have data.
+                has_entries = await conn.fetchval(
+                    "SELECT EXISTS(SELECT 1 FROM entry_raw WHERE user_id = $1)",
                     uid,
                 )
+                needs_tutorial = not has_entries
+
+            # Always persist the settings row so repeated calls return a
+            # consistent value regardless of how many times this path is hit.
+            await conn.execute(
+                "INSERT INTO user_settings (user_id, tutorial_completed) "
+                "VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
+                uid, not needs_tutorial,
+            )
             return SettingsOut(
                 panel_title=_DEFAULT_PANEL_TITLE,
                 updated_at=datetime.now(timezone.utc),
-                tutorial_completed=not is_new_user,
+                tutorial_completed=not needs_tutorial,
             )
     return SettingsOut(**dict(row))
 
