@@ -126,7 +126,7 @@ export default function LeftPanel({
         </button>
       </div>
 
-      <div className="workspace-list">
+      <div className="workspace-list" data-tutorial="workspace-list">
         {workspaces.length === 0 && (
           <div className="empty-hint">
             No workspaces yet.
@@ -359,7 +359,7 @@ function WorkspaceItem({
       </div>
 
       {workspace.expanded && (
-        <div className="file-list">
+        <div className="file-list" data-tutorial="note-list">
           {workspace.files.length === 0 && (
             <div className="empty-hint empty-hint--sm">No files</div>
           )}

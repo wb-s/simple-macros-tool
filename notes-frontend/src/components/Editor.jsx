@@ -325,7 +325,7 @@ export default function Editor({ file, fileLoading, onSave, onRename, onShareCha
   }
 
   return (
-    <div className="editor">
+    <div className="editor" data-tutorial="editor">
       <div className="editor-header">
         <InlineEdit
           value={file.name}

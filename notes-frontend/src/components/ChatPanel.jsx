@@ -197,7 +197,7 @@ export default function ChatPanel({ style }) {
   const setNewKeyVal = activeProvider === 'anthropic' ? setNewAnthropicKey : setNewOpenAiKey;
 
   return (
-    <div className="chat-panel" style={style}>
+    <div className="chat-panel" style={style} data-tutorial="chat-panel">
       <div className="chat-header">
         <div className="chat-header-left">
           <span className="chat-title">Agent</span>
@@ -207,6 +207,7 @@ export default function ChatPanel({ style }) {
           className="chat-settings-btn"
           onClick={() => setShowSettings((s) => !s)}
           title="Settings"
+          data-tutorial="chat-settings-btn"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />

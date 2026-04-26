@@ -1,0 +1,254 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import './Tutorial.css';
+
+// ── Step definitions ──────────────────────────────────────────────────────────
+
+function buildSteps(isMobile) {
+  return [
+    {
+      id: 'welcome',
+      title: 'Welcome to Macros',
+      body: 'A quick walkthrough to get you started. You can skip at any time.',
+      target: null,
+    },
+    {
+      id: 'workspaces',
+      title: 'Workspaces',
+      body: 'Your workspaces live here. Each workspace organizes a type of tracking — like Meals or Workouts.',
+      target: '[data-tutorial="workspace-list"]',
+    },
+    {
+      id: 'notes',
+      title: 'Notes',
+      body: 'Inside each workspace are notes — one per month by default. Click a note to open it.',
+      target: '[data-tutorial="note-list"]',
+    },
+    {
+      id: 'meal-entry',
+      title: 'Sample Meal Entry',
+      body: 'We added a sample meal entry to your Meals note. The app parses calories and macros from plain text automatically.',
+      target: '[data-tutorial="editor"]',
+      navigate: 'meals',
+    },
+    {
+      id: 'workout-entry',
+      title: 'Sample Workout Entry',
+      body: 'Same idea for workouts. Sets, reps, and weight are extracted automatically — no forms needed.',
+      target: '[data-tutorial="editor"]',
+      navigate: 'workouts',
+    },
+    {
+      id: 'editor-write',
+      title: 'Write Freely',
+      body: 'Just type what you ate or what you did. The app figures out the structure in the background.',
+      target: '[data-tutorial="editor"]',
+    },
+    {
+      id: 'editor-create',
+      title: 'Creating Entries',
+      body: isMobile
+        ? 'Double-tap Enter to save an entry and start a new one.'
+        : 'Press Shift+Enter to save an entry and start a new one. On mobile, double-tap Enter.',
+      target: '[data-tutorial="editor"]',
+    },
+    {
+      id: 'chat',
+      title: 'Ask Your Data',
+      body: 'Use the agent to ask questions about your history — trends, totals, weekly summaries, anything.',
+      target: '[data-tutorial="chat-panel"]',
+    },
+    {
+      id: 'model-selector',
+      title: 'AI Provider',
+      body: 'Click the gear icon to choose your AI provider or use your own API key.',
+      target: '[data-tutorial="chat-settings-btn"]',
+    },
+  ];
+}
+
+// ── Spotlight helpers ─────────────────────────────────────────────────────────
+
+const PADDING = 8; // px of breathing room around the spotlit element
+
+function getSpotlightRect(target) {
+  if (!target) return null;
+  const el = document.querySelector(target);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return {
+    top: r.top - PADDING,
+    left: r.left - PADDING,
+    width: r.width + PADDING * 2,
+    height: r.height + PADDING * 2,
+    bottom: r.bottom + PADDING,
+    right: r.right + PADDING,
+  };
+}
+
+// ── Poll for an element to appear after navigation ────────────────────────────
+
+function waitForElement(selector, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const el = document.querySelector(selector);
+    if (el) { resolve(el); return; }
+    const interval = setInterval(() => {
+      const found = document.querySelector(selector);
+      if (found) { clearInterval(interval); resolve(found); }
+    }, 50);
+    setTimeout(() => { clearInterval(interval); resolve(null); }, timeoutMs);
+  });
+}
+
+// ── Tutorial component ────────────────────────────────────────────────────────
+
+export default function Tutorial({
+  onSelectFile,
+  onboardingData,
+  onComplete,
+  isMobile,
+}) {
+  const steps = buildSteps(isMobile);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [rect, setRect] = useState(null);
+  const cardRef = useRef(null);
+
+  const step = steps[stepIndex];
+  const isLast = stepIndex === steps.length - 1;
+
+  // ── Navigation helper ─────────────────────────────────────────────────────
+
+  const navigateTo = useCallback(async (which) => {
+    if (!onboardingData) return;
+    const wsId = which === 'meals'
+      ? onboardingData.meals_workspace_id
+      : onboardingData.workouts_workspace_id;
+    const noteId = which === 'meals'
+      ? onboardingData.meals_note_id
+      : onboardingData.workouts_note_id;
+    await onSelectFile(noteId, wsId);
+    // Wait for editor to re-render with the loaded note
+    await waitForElement('[data-tutorial="editor"]');
+  }, [onboardingData, onSelectFile]);
+
+  // ── Compute spotlight rect ────────────────────────────────────────────────
+
+  const measureRect = useCallback(() => {
+    setRect(step.target ? getSpotlightRect(step.target) : null);
+  }, [step.target]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function setup() {
+      if (step.navigate) {
+        await navigateTo(step.navigate);
+      }
+      if (!cancelled) {
+        // Small delay so the editor finishes rendering after navigation
+        await new Promise((r) => setTimeout(r, 80));
+        if (!cancelled) measureRect();
+      }
+    }
+
+    setup();
+    return () => { cancelled = true; };
+  }, [stepIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recompute on window resize
+  useEffect(() => {
+    window.addEventListener('resize', measureRect);
+    return () => window.removeEventListener('resize', measureRect);
+  }, [measureRect]);
+
+  // ── Card position ─────────────────────────────────────────────────────────
+
+  function cardStyle() {
+    if (!rect) {
+      // Centered (welcome step or element not found)
+      return { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' };
+    }
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cardH = cardRef.current?.offsetHeight ?? 160;
+    const cardW = cardRef.current?.offsetWidth ?? 300;
+
+    // Prefer below the spotlight; fall back to above
+    const spaceBelow = vh - rect.bottom;
+    const spaceAbove = rect.top;
+
+    let top, left;
+
+    if (spaceBelow >= cardH + 16 || spaceBelow >= spaceAbove) {
+      top = rect.bottom + 12;
+    } else {
+      top = rect.top - cardH - 12;
+    }
+
+    // Horizontally align with the spotlight, clamped to viewport
+    left = rect.left;
+    left = Math.max(12, Math.min(left, vw - cardW - 12));
+
+    return { position: 'fixed', top, left };
+  }
+
+  // ── Step navigation ───────────────────────────────────────────────────────
+
+  function handleNext() {
+    if (isLast) {
+      onComplete();
+    } else {
+      setStepIndex((i) => i + 1);
+    }
+  }
+
+  function handleBack() {
+    if (stepIndex > 0) setStepIndex((i) => i - 1);
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="tut-root">
+      {/* Four-div spotlight overlay */}
+      {rect ? (
+        <>
+          {/* top */}
+          <div className="tut-overlay" style={{ top: 0, left: 0, right: 0, height: Math.max(0, rect.top) }} />
+          {/* bottom */}
+          <div className="tut-overlay" style={{ top: rect.bottom, left: 0, right: 0, bottom: 0 }} />
+          {/* left */}
+          <div className="tut-overlay" style={{ top: rect.top, left: 0, width: Math.max(0, rect.left), height: rect.height }} />
+          {/* right */}
+          <div className="tut-overlay" style={{ top: rect.top, left: rect.right, right: 0, height: rect.height }} />
+          {/* spotlight border */}
+          <div
+            className="tut-spotlight-border"
+            style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+          />
+        </>
+      ) : (
+        /* Full overlay when no spotlight */
+        <div className="tut-overlay tut-overlay--full" />
+      )}
+
+      {/* Card */}
+      <div className="tut-card" style={cardStyle()} ref={cardRef}>
+        <div className="tut-card-header">
+          <span className="tut-step-count">{stepIndex + 1} / {steps.length}</span>
+          <button className="tut-skip-btn" onClick={onComplete}>Skip</button>
+        </div>
+        <h3 className="tut-title">{step.title}</h3>
+        <p className="tut-body">{step.body}</p>
+        <div className="tut-actions">
+          {stepIndex > 0 && (
+            <button className="tut-btn tut-btn--back" onClick={handleBack}>Back</button>
+          )}
+          <button className="tut-btn tut-btn--next" onClick={handleNext}>
+            {isLast ? 'Done' : 'Next'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

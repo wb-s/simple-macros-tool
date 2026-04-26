@@ -3,6 +3,7 @@ import LeftPanel from './components/LeftPanel.jsx';
 import Editor from './components/Editor.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
 import MobileShell from './components/MobileShell.jsx';
+import Tutorial from './components/Tutorial.jsx';
 import { api, setAuthToken } from './api.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import LandingPage from './auth/LandingPage.jsx';
@@ -30,6 +31,7 @@ export default function App() {
   const [noteData, setNoteData] = useState({});
   const [validationSpec, setValidationSpec] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
 
   const [isMobile, setIsMobile] = useState(
     () => window.matchMedia('(max-width: 768px)').matches
@@ -76,31 +78,36 @@ export default function App() {
     return <LandingPage />;
   }
 
-  return <AgreementGate><AppShell
-    user={user}
-    signOut={signOut}
-    deleteAccount={deleteAccount}
-    updatePassword={updatePassword}
-    workspaces={workspaces}
-    setWorkspaces={setWorkspaces}
-    activeWorkspaceId={activeWorkspaceId}
-    setActiveWorkspaceId={setActiveWorkspaceId}
-    activeFileId={activeFileId}
-    setActiveFileId={setActiveFileId}
-    panelTitle={panelTitle}
-    setPanelTitle={setPanelTitle}
-    panelTitleTimerRef={panelTitleTimerRef}
-    noteData={noteData}
-    setNoteData={setNoteData}
-    validationSpec={validationSpec}
-    setValidationSpec={setValidationSpec}
-    loading={loading}
-    setLoading={setLoading}
-    workspacesRef={workspacesRef}
-    noteDataRef={noteDataRef}
-    saveTimerRef={saveTimerRef}
-    isMobile={isMobile}
-  /></AgreementGate>;
+  return (
+    <AgreementGate onAccepted={() => setAgreementAccepted(true)}>
+      <AppShell
+        user={user}
+        signOut={signOut}
+        deleteAccount={deleteAccount}
+        updatePassword={updatePassword}
+        workspaces={workspaces}
+        setWorkspaces={setWorkspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        setActiveWorkspaceId={setActiveWorkspaceId}
+        activeFileId={activeFileId}
+        setActiveFileId={setActiveFileId}
+        panelTitle={panelTitle}
+        setPanelTitle={setPanelTitle}
+        panelTitleTimerRef={panelTitleTimerRef}
+        noteData={noteData}
+        setNoteData={setNoteData}
+        validationSpec={validationSpec}
+        setValidationSpec={setValidationSpec}
+        loading={loading}
+        setLoading={setLoading}
+        workspacesRef={workspacesRef}
+        noteDataRef={noteDataRef}
+        saveTimerRef={saveTimerRef}
+        isMobile={isMobile}
+        agreementAccepted={agreementAccepted}
+      />
+    </AgreementGate>
+  );
 }
 
 const clamp = (val, min, max) => Math.min(Math.max(val, min), max);
@@ -154,6 +161,7 @@ function AppShell({
   loading, setLoading,
   isMobile,
   workspacesRef, noteDataRef, saveTimerRef,
+  agreementAccepted,
 }) {
   const [leftWidth, setLeftWidth] = useState(
     () => parseInt(localStorage.getItem('leftPanelWidth') ?? '240', 10)
@@ -161,6 +169,11 @@ function AppShell({
   const [rightWidth, setRightWidth] = useState(
     () => parseInt(localStorage.getItem('rightPanelWidth') ?? '347', 10)
   );
+
+  // Tutorial state
+  const [tutorialActive, setTutorialActive] = useState(false);
+  const [onboardingData, setOnboardingData] = useState(null);
+  const tutorialPendingRef = useRef(false); // true when onboarding loaded but agreement not yet confirmed
 
   useEffect(() => {
     localStorage.setItem('leftPanelWidth', String(leftWidth));
@@ -219,6 +232,33 @@ function AppShell({
             setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
           }
         }
+
+        // Start tutorial for new users
+        if (!settings.tutorial_completed) {
+          try {
+            const ob = await api.onboardingSetup();
+            // Refresh workspaces — getSettings may have created them in parallel
+            // with the initial getWorkspaces call, so they may not be in the list yet
+            const refreshList = await api.getWorkspaces();
+            const refreshNotes = await Promise.all(refreshList.map((ws) => api.getNotes(ws.id)));
+            const refreshedWorkspaces = refreshList.map((ws, i) => ({
+              id: ws.id,
+              name: ws.name,
+              expanded: true,
+              files: refreshNotes[i].map((n) => ({
+                id: n.id,
+                name: n.name,
+                isPublic: n.is_public,
+                shareToken: n.share_token,
+              })),
+            }));
+            setWorkspaces(refreshedWorkspaces);
+            setOnboardingData(ob);
+            tutorialPendingRef.current = true;
+          } catch (err) {
+            console.error('Onboarding setup failed:', err);
+          }
+        }
       } catch (err) {
         console.error('Failed to load workspaces:', err);
       } finally {
@@ -227,6 +267,19 @@ function AppShell({
     }
     loadAll();
 
+  }, []);
+
+  // ── Start tutorial once onboarding is ready and agreement is confirmed ───
+  useEffect(() => {
+    if (agreementAccepted && tutorialPendingRef.current && onboardingData) {
+      tutorialPendingRef.current = false;
+      setTutorialActive(true);
+    }
+  }, [agreementAccepted, onboardingData]);
+
+  const handleTutorialComplete = useCallback(() => {
+    setTutorialActive(false);
+    api.completeTutorial().catch(() => {});
   }, []);
 
   // ── Derive active file for Editor ────────────────────────────────────────
@@ -451,71 +504,91 @@ function AppShell({
 
   if (isMobile) {
     return (
-      <MobileShell
-        panelTitle={panelTitle}
-        onRenamePanelTitle={renamePanelTitle}
-        workspaces={workspaces}
-        activeFileId={activeFileId}
-        activeWorkspaceId={activeWorkspaceId}
-        onCreateWorkspace={createWorkspace}
-        onCreateFile={createFile}
-        onSelectFile={selectFile}
-        onRenameWorkspace={renameWorkspace}
-        onRenameFile={renameFile}
-        onDeleteWorkspace={deleteWorkspace}
-        onDeleteFile={deleteFile}
-        onToggleWorkspace={toggleWorkspaceExpanded}
-        activeFile={activeFile}
-        onSave={saveFile}
-        onShareChange={handleShareChange}
-        onRename={(name) => renameFile(activeFileId, name)}
-        validationSpec={validationSpec}
-        user={user}
-        onSignOut={signOut}
-        onDeleteAccount={deleteAccount}
-        onChangePassword={updatePassword}
-        onExportData={api.exportData}
-        fileLoading={fileIsLoading}
-      />
+      <>
+        <MobileShell
+          panelTitle={panelTitle}
+          onRenamePanelTitle={renamePanelTitle}
+          workspaces={workspaces}
+          activeFileId={activeFileId}
+          activeWorkspaceId={activeWorkspaceId}
+          onCreateWorkspace={createWorkspace}
+          onCreateFile={createFile}
+          onSelectFile={selectFile}
+          onRenameWorkspace={renameWorkspace}
+          onRenameFile={renameFile}
+          onDeleteWorkspace={deleteWorkspace}
+          onDeleteFile={deleteFile}
+          onToggleWorkspace={toggleWorkspaceExpanded}
+          activeFile={activeFile}
+          onSave={saveFile}
+          onShareChange={handleShareChange}
+          onRename={(name) => renameFile(activeFileId, name)}
+          validationSpec={validationSpec}
+          user={user}
+          onSignOut={signOut}
+          onDeleteAccount={deleteAccount}
+          onChangePassword={updatePassword}
+          onExportData={api.exportData}
+          fileLoading={fileIsLoading}
+        />
+        {tutorialActive && (
+          <Tutorial
+            onSelectFile={selectFile}
+            onboardingData={onboardingData}
+            onComplete={handleTutorialComplete}
+            isMobile={isMobile}
+          />
+        )}
+      </>
     );
   }
 
-
   return (
-    <div className="app">
-      <LeftPanel
-        panelTitle={panelTitle}
-        onRenamePanelTitle={renamePanelTitle}
-        workspaces={workspaces}
-        activeFileId={activeFileId}
-        activeWorkspaceId={activeWorkspaceId}
-        onCreateWorkspace={createWorkspace}
-        onCreateFile={createFile}
-        onSelectFile={selectFile}
-        onRenameWorkspace={renameWorkspace}
-        onRenameFile={renameFile}
-        onDeleteWorkspace={deleteWorkspace}
-        onDeleteFile={deleteFile}
-        onToggleWorkspace={toggleWorkspaceExpanded}
-        userEmail={user.email}
-        onSignOut={signOut}
-        onDeleteAccount={deleteAccount}
-        onChangePassword={updatePassword}
-        onExportData={api.exportData}
-        style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}
-      />
-      <PanelDivider onDrag={handleLeftDrag} />
-      <Editor
-        key={activeFileId}
-        file={activeFile}
-        fileLoading={fileIsLoading}
-        onSave={saveFile}
-        onShareChange={handleShareChange}
-        onRename={(name) => renameFile(activeFileId, name)}
-        validationSpec={validationSpec}
-      />
-      <PanelDivider onDrag={handleRightDrag} />
-      <ChatPanel style={{ width: rightWidth, minWidth: rightWidth, maxWidth: rightWidth }} />
-    </div>
+    <>
+      <div className="app">
+        <LeftPanel
+          panelTitle={panelTitle}
+          onRenamePanelTitle={renamePanelTitle}
+          workspaces={workspaces}
+          activeFileId={activeFileId}
+          activeWorkspaceId={activeWorkspaceId}
+          onCreateWorkspace={createWorkspace}
+          onCreateFile={createFile}
+          onSelectFile={selectFile}
+          onRenameWorkspace={renameWorkspace}
+          onRenameFile={renameFile}
+          onDeleteWorkspace={deleteWorkspace}
+          onDeleteFile={deleteFile}
+          onToggleWorkspace={toggleWorkspaceExpanded}
+          userEmail={user.email}
+          onSignOut={signOut}
+          onDeleteAccount={deleteAccount}
+          onChangePassword={updatePassword}
+          onExportData={api.exportData}
+          style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}
+        />
+        <PanelDivider onDrag={handleLeftDrag} />
+        <Editor
+          key={activeFileId}
+          file={activeFile}
+          fileLoading={fileIsLoading}
+          onSave={saveFile}
+          onShareChange={handleShareChange}
+          onRename={(name) => renameFile(activeFileId, name)}
+          validationSpec={validationSpec}
+        />
+        <PanelDivider onDrag={handleRightDrag} />
+        <ChatPanel style={{ width: rightWidth, minWidth: rightWidth, maxWidth: rightWidth }} />
+      </div>
+      {tutorialActive && (
+        <Tutorial
+          workspaces={workspaces}
+          onSelectFile={selectFile}
+          onboardingData={onboardingData}
+          onComplete={handleTutorialComplete}
+          isMobile={isMobile}
+        />
+      )}
+    </>
   );
 }

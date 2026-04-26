@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { api } from '../api.js';
 import './AgreementGate.css';
 
-export default function AgreementGate({ children }) {
+export default function AgreementGate({ children, onAccepted }) {
   // null = loading, true = accepted, false = needs acceptance
   const [accepted, setAccepted] = useState(null);
   const [accepting, setAccepting] = useState(false);
@@ -12,6 +12,10 @@ export default function AgreementGate({ children }) {
       .then((data) => setAccepted(data.accepted))
       .catch(() => setAccepted(true)); // fail open — don't block on network error
   }, []);
+
+  useEffect(() => {
+    if (accepted === true) onAccepted?.();
+  }, [accepted]);
 
   const handleAccept = async () => {
     setAccepting(true);
