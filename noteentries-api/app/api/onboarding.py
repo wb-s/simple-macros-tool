@@ -67,7 +67,7 @@ async def _ensure_sample_entry(
         note_id,
     )
     entry_id = uuid.uuid4()
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = datetime.now(timezone.utc).date()
     await conn.execute(
         """
         INSERT INTO entry_raw
