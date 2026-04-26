@@ -28,35 +28,36 @@ export default function AgreementGate({ children, onAccepted }) {
   };
 
   if (accepted === null) return null;
-  if (accepted) return children;
 
   return (
     <>
       {children}
-      <div className="agreement-overlay">
-        <div className="agreement-modal">
-          <div className="agreement-icon">✦</div>
-          <h2 className="agreement-title">Terms &amp; Privacy</h2>
-          <p className="agreement-body">
-            Before continuing, please review and accept our{' '}
-            <a href="/terms" target="_blank" rel="noopener noreferrer">
-              Terms of Service
-            </a>{' '}
-            and{' '}
-            <a href="/privacy" target="_blank" rel="noopener noreferrer">
-              Privacy Policy
-            </a>
-            .
-          </p>
-          <button
-            className="agreement-accept-btn"
-            onClick={handleAccept}
-            disabled={accepting}
-          >
-            {accepting ? 'Please wait…' : 'I agree — continue'}
-          </button>
+      {!accepted && (
+        <div className="agreement-overlay">
+          <div className="agreement-modal">
+            <div className="agreement-icon">✦</div>
+            <h2 className="agreement-title">Terms &amp; Privacy</h2>
+            <p className="agreement-body">
+              Before continuing, please review and accept our{' '}
+              <a href="/terms" target="_blank" rel="noopener noreferrer">
+                Terms of Service
+              </a>{' '}
+              and{' '}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer">
+                Privacy Policy
+              </a>
+              .
+            </p>
+            <button
+              className="agreement-accept-btn"
+              onClick={handleAccept}
+              disabled={accepting}
+            >
+              {accepting ? 'Please wait…' : 'I agree — continue'}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

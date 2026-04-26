@@ -32,6 +32,14 @@ async def get_settings(user_id: str) -> SettingsOut:
                         "INSERT INTO notes (workspace_id, user_id, name) VALUES ($1, $2, $3)",
                         ws_row["id"], uid, note_name,
                     )
+                # Persist tutorial_completed=false so subsequent calls return the
+                # correct value even if this function is called again before the
+                # tutorial completes (e.g. if AppShell remounts mid-session).
+                await conn.execute(
+                    "INSERT INTO user_settings (user_id, tutorial_completed) "
+                    "VALUES ($1, FALSE) ON CONFLICT (user_id) DO NOTHING",
+                    uid,
+                )
             return SettingsOut(
                 panel_title=_DEFAULT_PANEL_TITLE,
                 updated_at=datetime.now(timezone.utc),
