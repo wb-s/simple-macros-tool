@@ -52,6 +52,15 @@ _DATE_FORMATS: list[tuple[str, bool]] = [
     ("%d %B",     True),
 ]
 
+# ── Compact workout line: "Bench press 3x10 @ 135lb" ─────────────────────────
+# Matches: <exercise name> <sets>x<reps> @ <weight><unit>
+# Expands into an ExerciseEntry with N identical SetData objects.
+
+_COMPACT_WORKOUT_RE = re.compile(
+    r"^(.+?)\s+(\d+)[xX](\d+)\s*@\s*(\d+\.?\d*)\s*(lbs?|kg)\s*$",
+    re.IGNORECASE,
+)
+
 # ── Meal time labels ──────────────────────────────────────────────────────────
 
 _MEAL_TIME_LABELS = frozenset({
@@ -291,10 +300,19 @@ def _extract_calories_mention(line: str) -> int | None:
 
 
 def _detect_entry_type(lines: list[str]) -> str:
-    """Meal if any recognised meal-time label is present; otherwise workout."""
+    """Meal if any recognised meal-time label is present; otherwise workout.
+
+    Recognises both standalone labels ("Breakfast") and the inline
+    colon format ("Breakfast: 2 eggs, toast").
+    """
     for line in lines:
         if _is_meal_time_label(line):
             return "meal"
+        # Inline format: "Breakfast: 2 eggs, toast with butter"
+        if ":" in line:
+            prefix = line.split(":", 1)[0].strip()
+            if _is_meal_time_label(prefix):
+                return "meal"
     return "workout"
 
 
@@ -343,6 +361,21 @@ def _parse_workout_body(lines: list[str], result: ParsedFields) -> None:
         # Long narrative → session-level note
         if _is_long_narrative(line):
             result.general_notes.append(line)
+            continue
+
+        # Compact format: "Bench press 3x10 @ 135lb"
+        # Expand into an exercise + N identical sets so the full
+        # sets/reps/weight data is preserved in structured form.
+        m = _COMPACT_WORKOUT_RE.match(line)
+        if m:
+            exercise = ExerciseEntry(name=m.group(1).strip())
+            n_sets = int(m.group(2))
+            n_reps = int(m.group(3))
+            weight = float(m.group(4))
+            for _ in range(n_sets):
+                exercise.sets.append(SetData(raw=f"{weight} {n_reps}", weight=weight, reps=n_reps))
+            result.exercises.append(exercise)
+            current_exercise = exercise
             continue
 
         # Set / measurement line
@@ -400,7 +433,23 @@ def _parse_meal_body(lines: list[str], result: ParsedFields) -> None:
                 continue
             pending_body_weight = False
 
-        # Meal time label
+        # Inline format: "Breakfast: 2 scrambled eggs, toast with butter"
+        # Split on the first colon; treat prefix as the label and the
+        # remainder as the first food item for that meal time.
+        if ":" in line:
+            prefix, _, remainder = line.partition(":")
+            if _is_meal_time_label(prefix.strip()):
+                meal = MealTimeEntry(label=prefix.strip())
+                result.meal_times.append(meal)
+                current_meal = meal
+                if remainder.strip():
+                    meal.foods.append(FoodItem(
+                        description=remainder.strip(),
+                        calories=_extract_calories_mention(remainder.strip()),
+                    ))
+                continue
+
+        # Standalone meal time label
         if _is_meal_time_label(line):
             meal = MealTimeEntry(label=line.strip())
             result.meal_times.append(meal)
