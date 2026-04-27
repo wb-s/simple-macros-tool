@@ -75,6 +75,13 @@ function buildSteps(isMobile) {
       navigate: 'chat-settings',
       targets: ['[data-tutorial="chat-settings-btn"]', '[data-tutorial="chat-settings-dropdown"]'],
     },
+    ...(isMobile ? [{
+      id: 'mobile-nav',
+      title: 'Navigating the App',
+      body: 'Use the bar at the bottom of the screen to switch between your files, entries, and the AI agent.',
+      target: '[data-tutorial="mobile-tab-bar"]',
+      navigate: 'files-tab',
+    }] : []),
   ];
 }
 
@@ -148,6 +155,13 @@ export default function Tutorial({
   // ── Navigation helper ─────────────────────────────────────────────────────
 
   const navigateTo = useCallback(async (which) => {
+    if (which === 'files-tab') {
+      // Navigate back to the files/workspaces panel on mobile.
+      document.querySelector('[data-tutorial="mobile-files-tab"]')?.click();
+      await waitForElement('[data-tutorial="workspace-list"]');
+      return;
+    }
+
     if (which === 'chat') {
       // Close the settings dropdown if it was left open (e.g. going back from step 9).
       if (document.querySelector('[data-tutorial="chat-settings-dropdown"]')) {

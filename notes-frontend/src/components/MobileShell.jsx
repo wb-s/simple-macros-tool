@@ -76,12 +76,16 @@ export default function MobileShell({
         {activeTab === 'ai' && <ChatPanel />}
       </div>
 
-      <nav className="mobile-tab-bar">
+      <nav className="mobile-tab-bar" data-tutorial="mobile-tab-bar">
         {TAB_BAR.map((tab) => (
           <button
             key={tab.id}
             className={`mobile-tab-btn${activeTab === tab.id ? ' mobile-tab-btn--active' : ''}`}
-            data-tutorial={tab.id === 'entries' ? 'mobile-entries-tab' : tab.id === 'ai' ? 'mobile-ai-tab' : undefined}
+            data-tutorial={
+              tab.id === 'files' ? 'mobile-files-tab' :
+              tab.id === 'entries' ? 'mobile-entries-tab' :
+              tab.id === 'ai' ? 'mobile-ai-tab' : undefined
+            }
             onClick={() => handleTabChange(tab.id)}
           >
             <span className="mobile-tab-icon">{tab.icon}</span>
