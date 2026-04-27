@@ -25,6 +25,7 @@ from app.api.ai import router as ai_router
 from app.api.agreements import router as agreements_router
 from app.api.export import router as export_router
 from app.api.onboarding import router as onboarding_router
+from app.api.feedback import router as feedback_router
 
 configure_logging(settings.ENV, settings.LOG_LEVEL)
 logger = logging.getLogger(__name__)
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(agreements_router)
     app.include_router(export_router)
     app.include_router(onboarding_router)
+    app.include_router(feedback_router)
 
     return app
 

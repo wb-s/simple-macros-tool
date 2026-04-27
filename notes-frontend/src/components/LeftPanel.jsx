@@ -236,6 +236,12 @@ export default function LeftPanel({
                 <>
                   <button
                     className="footer-menu-item"
+                    onClick={() => window.open('/feedback', '_blank')}
+                  >
+                    Feedback
+                  </button>
+                  <button
+                    className="footer-menu-item"
                     onClick={handleExport}
                     disabled={exporting}
                   >
