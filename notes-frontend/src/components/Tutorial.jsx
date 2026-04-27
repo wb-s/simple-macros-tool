@@ -225,15 +225,16 @@ export default function Tutorial({
     const cardH = cardRef.current?.offsetHeight ?? 160;
     const cardW = cardRef.current?.offsetWidth ?? 300;
 
-    // Steps that target a full-height panel (editor) — anchor the card just
-    // below the last entry so it stays near the content regardless of
-    // window height.
+    // Steps that target a full-height panel (editor) — anchor all four editor
+    // cards to the same stable position: just below the editor header. This
+    // keeps the card in a consistent spot across all editor steps and while
+    // notes are loading between them.
     if (step.target === '[data-tutorial="editor"]') {
-      const lastEntry = document.querySelector('[data-tutorial="editor-entries"] .line-row:last-child');
-      const anchorBottom = lastEntry
-        ? lastEntry.getBoundingClientRect().bottom
-        : rect.top + 120;
-      const top = Math.max(12, Math.min(anchorBottom + 16, vh - cardH - 12));
+      const headerEl = document.querySelector('.editor-header');
+      const anchorTop = headerEl
+        ? headerEl.getBoundingClientRect().bottom + 16
+        : rect.top + 60;
+      const top = Math.max(12, Math.min(anchorTop, vh - cardH - 12));
       return {
         position: 'fixed',
         top,
