@@ -125,6 +125,12 @@ export default function Tutorial({
   const steps = buildSteps(isMobile);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
+  // Tracks which stepIndex the current rect belongs to. When stepIndex changes,
+  // rectForStep lags behind — cardReady becomes false immediately on the first
+  // render after a step change, hiding the card without clearing the spotlight.
+  const [rectForStep, setRectForStep] = useState(-1);
+  const stepIndexRef = useRef(stepIndex);
+  stepIndexRef.current = stepIndex;
   const cardRef = useRef(null);
 
   const step = steps[stepIndex];
@@ -158,20 +164,29 @@ export default function Tutorial({
   // ── Compute spotlight rect ────────────────────────────────────────────────
 
   const measureRect = useCallback(() => {
-    if (step.targets) {
-      setRect(getUnionRect(step.targets));
-    } else {
-      setRect(step.target ? getSpotlightRect(step.target) : null);
-    }
+    // Update rect and rectForStep together so they're always in sync.
+    // Using stepIndexRef avoids stale closure without adding stepIndex to deps
+    // (which would re-register the resize listener on every step change).
+    const newRect = step.targets
+      ? getUnionRect(step.targets)
+      : (step.target ? getSpotlightRect(step.target) : null);
+    setRect(newRect);
+    setRectForStep(stepIndexRef.current);
   }, [step.target, step.targets]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function setup() {
-      // Reset immediately so the card is hidden while navigating/measuring,
-      // preventing it from flashing at the previous step's position.
-      setRect(null);
+      // Steps with no spotlight: clear rect immediately so the old spotlight
+      // doesn't linger (e.g. going backwards to the welcome step).
+      if (!step.target && !step.targets) {
+        setRect(null);
+        setRectForStep(stepIndexRef.current);
+        return;
+      }
+      // Steps with a spotlight: leave rect at the previous step's value while
+      // navigating — the old spotlight stays visible with no flash.
       if (step.navigate) {
         await navigateTo(step.navigate);
       }
@@ -295,8 +310,9 @@ export default function Tutorial({
         <div className="tut-overlay tut-overlay--full" />
       )}
 
-      {/* Card — hidden until rect is measured for steps that have a target */}
-      {(rect !== null || (!step.target && !step.targets)) && (
+      {/* Card — hidden until rect belongs to the current step.
+           No-target steps (welcome) are always ready since they show centered. */}
+      {(rectForStep === stepIndex || (!step.target && !step.targets)) && (
       <div className="tut-card" style={cardStyle()} ref={cardRef}>
         <div className="tut-card-header">
           <span className="tut-step-count">{stepIndex + 1} / {steps.length}</span>
