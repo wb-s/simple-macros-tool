@@ -81,6 +81,7 @@ export default function MobileShell({
           <button
             key={tab.id}
             className={`mobile-tab-btn${activeTab === tab.id ? ' mobile-tab-btn--active' : ''}`}
+            data-tutorial={tab.id === 'entries' ? 'mobile-entries-tab' : undefined}
             onClick={() => handleTabChange(tab.id)}
           >
             <span className="mobile-tab-icon">{tab.icon}</span>

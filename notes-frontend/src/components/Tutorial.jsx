@@ -157,6 +157,9 @@ export default function Tutorial({
       ? onboardingData.meals_note_id
       : onboardingData.workouts_note_id;
     await onSelectFile(noteId, wsId);
+    // On mobile, switch to the entries tab so the editor becomes visible.
+    // (onSelectFile comes from App directly and bypasses MobileShell's tab switch.)
+    document.querySelector('[data-tutorial="mobile-entries-tab"]')?.click();
     // Wait for editor to re-render with the loaded note
     await waitForElement('[data-tutorial="editor"]');
   }, [onboardingData, onSelectFile]);
@@ -236,6 +239,10 @@ export default function Tutorial({
     const vh = window.innerHeight;
     const cardH = cardRef.current?.offsetHeight ?? 160;
     const cardW = cardRef.current?.offsetWidth ?? 300;
+    // On mobile a fixed tab bar sits at the bottom — subtract it so the card
+    // never gets clamped into or behind the tab bar.
+    const tabBarH = document.querySelector('.mobile-tab-bar')?.offsetHeight ?? 0;
+    const safeVh = vh - tabBarH;
 
     // Steps that target a full-height panel (editor) — use the frozen anchorTop
     // captured at measurement time so the card doesn't jiggle when note content
@@ -243,7 +250,7 @@ export default function Tutorial({
     // sits a bit below the entries rather than right against them.
     if (step.target === '[data-tutorial="editor"]') {
       const anchorTop = (rect.anchorTop ?? (rect.top + 60)) + cardH * 0.3;
-      const top = Math.max(12, Math.min(anchorTop, vh - cardH - 12));
+      const top = Math.max(12, Math.min(anchorTop, safeVh - cardH - 12));
       return {
         position: 'fixed',
         top,
@@ -256,7 +263,7 @@ export default function Tutorial({
     if (step.placement === 'right') {
       const spaceRight = vw - rect.right;
       if (spaceRight >= cardW + 16) {
-        const top = Math.max(12, Math.min(rect.top, vh - cardH - 12));
+        const top = Math.max(12, Math.min(rect.top, safeVh - cardH - 12));
         return { position: 'fixed', top, left: rect.right + 12 };
       }
     }
@@ -265,13 +272,13 @@ export default function Tutorial({
     if (step.placement === 'left') {
       const spaceLeft = rect.left;
       if (spaceLeft >= cardW + 16) {
-        const top = Math.max(12, Math.min(rect.top, vh - cardH - 12));
+        const top = Math.max(12, Math.min(rect.top, safeVh - cardH - 12));
         return { position: 'fixed', top, left: rect.left - cardW - 12 };
       }
     }
 
     // Default: prefer below the spotlight; fall back to above; always clamp
-    const spaceBelow = vh - rect.bottom;
+    const spaceBelow = safeVh - rect.bottom;
     const spaceAbove = rect.top;
 
     let top, left;
@@ -285,8 +292,8 @@ export default function Tutorial({
       top = rect.bottom + 12;
     }
 
-    // Always clamp vertically so the card stays within the viewport
-    top = Math.max(12, Math.min(top, vh - cardH - 12));
+    // Always clamp vertically so the card stays within the safe viewport area
+    top = Math.max(12, Math.min(top, safeVh - cardH - 12));
 
     // Horizontally align with the spotlight, clamped to viewport
     left = rect.left;
