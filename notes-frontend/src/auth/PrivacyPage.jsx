@@ -6,7 +6,7 @@ export default function PrivacyPage() {
       <div className="legal-container">
         <a className="legal-back" href="/">← Back to app</a>
         <h1 className="legal-title">Privacy Policy</h1>
-        <p className="legal-meta"><strong>Effective Date:</strong> April 12, 2026</p>
+        <p className="legal-meta"><strong>Effective Date:</strong> April 27, 2026</p>
 
         <p>This Privacy Policy explains how Macros App by Underground Studios collects, uses, and protects your data.</p>
 

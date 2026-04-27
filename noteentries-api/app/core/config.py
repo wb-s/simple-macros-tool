@@ -16,8 +16,8 @@ class Settings(BaseSettings):
     AI_KEY_ENCRYPTION_SECRET: str = ""
     APP_ANTHROPIC_API_KEY: str = ""
     APP_OPENAI_API_KEY: str = ""
-    TOS_VERSION: str = "2026-04-12"
-    PRIVACY_VERSION: str = "2026-04-12"
+    TOS_VERSION: str = "2026-04-27"
+    PRIVACY_VERSION: str = "2026-04-27"
 
     @model_validator(mode="after")
     def check_prod_requirements(self) -> "Settings":
