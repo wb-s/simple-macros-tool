@@ -270,17 +270,23 @@ export default function Tutorial({
       }
     }
 
-    // Default: prefer below the spotlight; fall back to above
+    // Default: prefer below the spotlight; fall back to above; always clamp
     const spaceBelow = vh - rect.bottom;
     const spaceAbove = rect.top;
 
     let top, left;
 
-    if (spaceBelow >= cardH + 16 || spaceBelow >= spaceAbove) {
+    if (spaceBelow >= cardH + 16) {
       top = rect.bottom + 12;
-    } else {
+    } else if (spaceAbove >= cardH + 16) {
       top = rect.top - cardH - 12;
+    } else {
+      // Neither fits cleanly — prefer below and let clamping bring it on-screen
+      top = rect.bottom + 12;
     }
+
+    // Always clamp vertically so the card stays within the viewport
+    top = Math.max(12, Math.min(top, vh - cardH - 12));
 
     // Horizontally align with the spotlight, clamped to viewport
     left = rect.left;
