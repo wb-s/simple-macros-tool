@@ -10,7 +10,16 @@ export default function PrivacyPage() {
 
         <p>This Privacy Policy explains how Macros App by Underground Studios collects, uses, and protects your data.</p>
 
-        <h2>1. Information We Collect</h2>
+        <h2>1. Your Rights</h2>
+        <p>Depending on your location, you may have rights under:</p>
+        <ul>
+          <li>California Consumer Privacy Act</li>
+          <li>General Data Protection Regulation</li>
+        </ul>
+        <p>These include access, correction, deletion, and data export.</p>
+        <p>Contact: <a href="mailto:legal@undergroundstudios.io">legal@undergroundstudios.io</a></p>
+
+        <h2>2. Information We Collect</h2>
 
         <h3>Account Data</h3>
         <ul>
@@ -39,7 +48,7 @@ export default function PrivacyPage() {
           <li>Usage activity</li>
         </ul>
 
-        <h2>2. How We Use Data</h2>
+        <h2>3. How We Use Data</h2>
         <p>We use data to:</p>
         <ul>
           <li>Provide core functionality</li>
@@ -49,7 +58,7 @@ export default function PrivacyPage() {
           <li>Ensure security and prevent abuse</li>
         </ul>
 
-        <h2>3. AI Processing and Data Flow</h2>
+        <h2>4. AI Processing and Data Flow</h2>
         <p>When you use AI features:</p>
         <ul>
           <li>Your inputs may be sent to third-party AI providers (e.g., OpenAI, Anthropic)</li>
@@ -58,7 +67,7 @@ export default function PrivacyPage() {
         </ul>
         <p>We do not use your personal data to train AI models unless explicitly stated.</p>
 
-        <h2>4. Data Storage &amp; Architecture</h2>
+        <h2>5. Data Storage &amp; Architecture</h2>
         <p>Your data is stored in secure infrastructure, including:</p>
         <ul>
           <li>Managed databases with row-level access controls</li>
@@ -67,7 +76,7 @@ export default function PrivacyPage() {
         </ul>
         <p>Access to data is restricted to your account context.</p>
 
-        <h2>5. Data Sharing</h2>
+        <h2>6. Data Sharing</h2>
         <p>We do not sell your personal data.</p>
         <p>We may share data with:</p>
         <ul>
@@ -77,7 +86,7 @@ export default function PrivacyPage() {
           <li>Legal authorities if required</li>
         </ul>
 
-        <h2>6. Data Security</h2>
+        <h2>7. Data Security</h2>
         <p>We implement safeguards including:</p>
         <ul>
           <li>Encryption of sensitive data</li>
@@ -86,22 +95,13 @@ export default function PrivacyPage() {
         </ul>
         <p>However, no system is completely secure.</p>
 
-        <h2>7. Data Retention</h2>
+        <h2>8. Data Retention</h2>
         <p>We retain data:</p>
         <ul>
           <li>While your account is active</li>
           <li>As needed for operational and legal purposes</li>
         </ul>
         <p>Deleted data may persist temporarily in backups.</p>
-
-        <h2>8. Your Rights</h2>
-        <p>Depending on your location, you may have rights under:</p>
-        <ul>
-          <li>California Consumer Privacy Act</li>
-          <li>General Data Protection Regulation</li>
-        </ul>
-        <p>These include access, correction, deletion, and data export.</p>
-        <p>Contact: <a href="mailto:legal@undergroundstudios.io">legal@undergroundstudios.io</a></p>
 
         <h2>9. Children's Privacy</h2>
         <p>The Service is not intended for users under 18.</p>
@@ -112,7 +112,10 @@ export default function PrivacyPage() {
         <h2>11. Changes to Policy</h2>
         <p>We may update this policy periodically.</p>
 
-        <h2>12. Contact</h2>
+        <h2>12. Severability</h2>
+        <p>If any provision of this Privacy Policy is found to be unenforceable or invalid under applicable law, that provision will be limited or eliminated to the minimum extent necessary so that the remainder of this Privacy Policy continues in full force and effect.</p>
+
+        <h2>13. Contact</h2>
         <p><a href="mailto:legal@undergroundstudios.io">legal@undergroundstudios.io</a></p>
       </div>
     </div>
