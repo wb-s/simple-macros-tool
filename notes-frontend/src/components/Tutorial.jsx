@@ -226,14 +226,14 @@ export default function Tutorial({
     const cardW = cardRef.current?.offsetWidth ?? 300;
 
     // Steps that target a full-height panel (editor) — anchor the card just
-    // below the entries list so it stays near the content regardless of
+    // below the last entry so it stays near the content regardless of
     // window height.
     if (step.target === '[data-tutorial="editor"]') {
-      const entriesEl = document.querySelector('[data-tutorial="editor-entries"]');
-      const entriesBottom = entriesEl
-        ? entriesEl.getBoundingClientRect().bottom
+      const lastEntry = document.querySelector('[data-tutorial="editor-entries"] .line-row:last-child');
+      const anchorBottom = lastEntry
+        ? lastEntry.getBoundingClientRect().bottom
         : rect.top + 120;
-      const top = Math.max(12, Math.min(entriesBottom + 16, vh - cardH - 12));
+      const top = Math.max(12, Math.min(anchorBottom + 16, vh - cardH - 12));
       return {
         position: 'fixed',
         top,
