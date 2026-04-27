@@ -175,6 +175,10 @@ function AppShell({
   const [onboardingData, setOnboardingData] = useState(null);
   const tutorialPendingRef = useRef(false); // true when onboarding loaded but agreement not yet confirmed
 
+  // User-scoped localStorage key so different accounts on the same browser
+  // don't interfere, and so other tabs learn when the tutorial is completed.
+  const tutorialDoneKey = `macros_tutorial_done_${user.id}`;
+
   useEffect(() => {
     localStorage.setItem('leftPanelWidth', String(leftWidth));
   }, [leftWidth]);
@@ -233,9 +237,9 @@ function AppShell({
           }
         }
 
-        // Start tutorial for new users
+        // Start tutorial for new users — skip if already completed in another tab
         console.log('[tutorial] tutorial_completed from settings:', settings.tutorial_completed);
-        if (!settings.tutorial_completed) {
+        if (!settings.tutorial_completed && localStorage.getItem(tutorialDoneKey) !== '1') {
           try {
             console.log('[tutorial] calling onboardingSetup...');
             const ob = await api.onboardingSetup();
@@ -284,8 +288,23 @@ function AppShell({
 
   const handleTutorialComplete = useCallback(() => {
     setTutorialActive(false);
+    localStorage.setItem(tutorialDoneKey, '1');
     api.completeTutorial().catch(() => {});
-  }, []);
+  }, [tutorialDoneKey]);
+
+  // ── Cross-tab tutorial sync ──────────────────────────────────────────────
+  // The `storage` event fires in OTHER tabs when localStorage changes.
+  // If another tab completes the tutorial, dismiss it here immediately.
+  useEffect(() => {
+    function onStorage(e) {
+      if (e.key === tutorialDoneKey && e.newValue === '1') {
+        setTutorialActive(false);
+        tutorialPendingRef.current = false;
+      }
+    }
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [tutorialDoneKey]);
 
   // ── Derive active file for Editor ────────────────────────────────────────
   const activeNote = workspaces

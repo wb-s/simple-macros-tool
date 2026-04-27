@@ -210,8 +210,10 @@ export default function Tutorial({
   // ── Card position ─────────────────────────────────────────────────────────
 
   function cardStyle() {
-    if (!rect) {
-      // Centered (welcome step or element not found)
+    // No-target steps always center. Guard here too so that if a stale rect from
+    // the previous step is still set (one-frame window before setup() clears it),
+    // we don't accidentally position the card using that old value.
+    if (!rect || (!step.target && !step.targets)) {
       return { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' };
     }
 
@@ -272,9 +274,17 @@ export default function Tutorial({
 
   // ── Step navigation ───────────────────────────────────────────────────────
 
+  function handleComplete() {
+    // Close the chat settings dropdown if the tutorial opened it
+    if (document.querySelector('[data-tutorial="chat-settings-dropdown"]')) {
+      document.querySelector('[data-tutorial="chat-settings-btn"]')?.click();
+    }
+    onComplete();
+  }
+
   function handleNext() {
     if (isLast) {
-      onComplete();
+      handleComplete();
     } else {
       setStepIndex((i) => i + 1);
     }
@@ -316,7 +326,7 @@ export default function Tutorial({
       <div className="tut-card" style={cardStyle()} ref={cardRef}>
         <div className="tut-card-header">
           <span className="tut-step-count">{stepIndex + 1} / {steps.length}</span>
-          <button className="tut-skip-btn" onClick={onComplete}>Skip</button>
+          <button className="tut-skip-btn" onClick={handleComplete}>Skip</button>
         </div>
         <h3 className="tut-title">{step.title}</h3>
         <p className="tut-body">{step.body}</p>
