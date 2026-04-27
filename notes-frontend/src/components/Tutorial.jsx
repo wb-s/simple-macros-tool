@@ -57,12 +57,14 @@ function buildSteps(isMobile) {
       title: 'Ask Your Data',
       body: 'Use the agent to ask questions about your history — trends, totals, weekly summaries, anything.',
       target: '[data-tutorial="chat-panel"]',
+      placement: 'left',
     },
     {
       id: 'model-selector',
       title: 'AI Provider',
       body: 'Click the gear icon to choose your AI provider or use your own API key.',
       target: '[data-tutorial="chat-settings-btn"]',
+      placement: 'left',
     },
   ];
 }
@@ -174,11 +176,14 @@ export default function Tutorial({
     const cardH = cardRef.current?.offsetHeight ?? 160;
     const cardW = cardRef.current?.offsetWidth ?? 300;
 
-    // Steps that target a full-height panel (editor) — pin to bottom-center
+    // Steps that target a full-height panel (editor) — center the card
+    // vertically within the editor rect so it sits near the entries
     if (step.target === '[data-tutorial="editor"]') {
+      const centerY = rect.top + rect.height / 2;
+      const top = Math.max(12, Math.min(centerY - cardH / 2, vh - cardH - 12));
       return {
         position: 'fixed',
-        bottom: 24,
+        top,
         left: '50%',
         transform: 'translateX(-50%)',
       };
@@ -190,6 +195,15 @@ export default function Tutorial({
       if (spaceRight >= cardW + 16) {
         const top = Math.max(12, Math.min(rect.top, vh - cardH - 12));
         return { position: 'fixed', top, left: rect.right + 12 };
+      }
+    }
+
+    // Steps that should appear to the left of the spotlight
+    if (step.placement === 'left') {
+      const spaceLeft = rect.left;
+      if (spaceLeft >= cardW + 16) {
+        const top = Math.max(12, Math.min(rect.top, vh - cardH - 12));
+        return { position: 'fixed', top, left: rect.left - cardW - 12 };
       }
     }
 
