@@ -65,20 +65,21 @@ function buildSteps(isMobile) {
       placement: 'left',
       // On mobile the chat panel is on the ai tab — navigate there first.
       navigate: 'chat',
-      // Anchor card just below the chat header bar on mobile.
+      // Anchor card just below the chat header bar on mobile, shifted down 30%.
       mobileAnchor: '[data-tutorial="chat-header"]',
+      mobileAnchorOffset: 0.3,
     },
     {
       id: 'model-selector',
       title: 'AI Provider',
-      body: 'Click the gear icon to choose your AI provider or use your own API key.',
+      body: 'Click the gear icon to choose your assistant model or use provide own API key.',
       navigate: 'chat-settings',
       targets: ['[data-tutorial="chat-settings-btn"]', '[data-tutorial="chat-settings-dropdown"]'],
     },
     ...(isMobile ? [{
       id: 'mobile-nav',
       title: 'Navigating the App',
-      body: 'Use the bar at the bottom of the screen to switch between your files, entries, and the AI agent.',
+      body: 'Use the bar at the bottom of the screen to switch between your files, entries, and the assistant.',
       target: '[data-tutorial="mobile-tab-bar"]',
       navigate: 'files-tab',
     }] : []),
@@ -302,7 +303,7 @@ export default function Tutorial({
     // On desktop: use the frozen anchorTop from measurement time + 30% shift.
     if (step.target === '[data-tutorial="editor"]') {
       const top = isMobile
-        ? Math.max(12, Math.min(Math.round(safeVh * 0.3), safeVh - cardH - 12))
+        ? Math.max(12, Math.min(Math.round(safeVh * 0.3) + Math.round(cardH * 0.1), safeVh - cardH - 12))
         : Math.max(12, Math.min((rect.anchorTop ?? (rect.top + 60)) + cardH * 0.3, safeVh - cardH - 12));
       return {
         position: 'fixed',

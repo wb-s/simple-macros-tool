@@ -57,6 +57,8 @@ export default function AuthPage({ embedded = false }) {
 
   function toggleMode() {
     setMode((m) => (m === 'login' ? 'register' : 'login'));
+    setEmail('');
+    setPassword('');
     setError(null);
     setRegistered(false);
     setResetSent(false);
