@@ -198,7 +198,7 @@ export default function ChatPanel({ style }) {
 
   return (
     <div className="chat-panel" style={style} data-tutorial="chat-panel">
-      <div className="chat-header">
+      <div className="chat-header" data-tutorial="chat-header">
         <div className="chat-header-left">
           <span className="chat-title">Agent</span>
           <span className="chat-provider-badge">{PROVIDER_LABELS[activeProvider]}</span>

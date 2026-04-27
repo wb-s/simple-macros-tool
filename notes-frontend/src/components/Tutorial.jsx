@@ -18,8 +18,10 @@ function buildSteps(isMobile) {
       target: '[data-tutorial="workspace-list"]',
       placement: 'right',
       // On mobile the workspace-list fills the screen; anchor the card just
-      // below the note-list instead so it's visually near the listed notes.
+      // below the note-list instead so it's visually near the listed notes,
+      // shifted down an extra 30% of card height.
       mobileAnchor: '[data-tutorial="note-list"]',
+      mobileAnchorOffset: 0.3,
     },
     {
       id: 'notes',
@@ -63,6 +65,8 @@ function buildSteps(isMobile) {
       placement: 'left',
       // On mobile the chat panel is on the ai tab — navigate there first.
       navigate: 'chat',
+      // Anchor card just below the chat header bar on mobile.
+      mobileAnchor: '[data-tutorial="chat-header"]',
     },
     {
       id: 'model-selector',
@@ -145,6 +149,10 @@ export default function Tutorial({
 
   const navigateTo = useCallback(async (which) => {
     if (which === 'chat') {
+      // Close the settings dropdown if it was left open (e.g. going back from step 9).
+      if (document.querySelector('[data-tutorial="chat-settings-dropdown"]')) {
+        document.querySelector('[data-tutorial="chat-settings-btn"]')?.click();
+      }
       // On mobile, switch to the ai tab so the chat panel becomes visible.
       // On desktop this is a no-op (mobile-ai-tab doesn't exist, chat always visible).
       document.querySelector('[data-tutorial="mobile-ai-tab"]')?.click();
@@ -260,26 +268,28 @@ export default function Tutorial({
     const tabBarH = document.querySelector('.mobile-tab-bar')?.offsetHeight ?? 0;
     const safeVh = vh - tabBarH;
 
-    // Mobile anchor override: some steps have a mobileAnchor selector that
-    // gives a better card position than the spotlight rect (e.g. workspace-list
-    // fills the screen, so anchor below the note-list instead).
+    // Mobile anchor override: some steps specify a mobileAnchor selector to
+    // position the card below a specific element rather than the spotlight rect.
+    // mobileAnchorOffset (fraction of cardH) shifts the card further down.
     if (isMobile && step.mobileAnchor) {
       const anchorEl = document.querySelector(step.mobileAnchor);
       if (anchorEl) {
         const aRect = anchorEl.getBoundingClientRect();
-        const top = Math.max(12, Math.min(aRect.bottom + 12, safeVh - cardH - 12));
+        const extra = step.mobileAnchorOffset ? cardH * step.mobileAnchorOffset : 0;
+        const top = Math.max(12, Math.min(aRect.bottom + 12 + extra, safeVh - cardH - 12));
         return { position: 'fixed', top, left: '50%', transform: 'translateX(-50%)' };
       }
     }
 
-    // Steps that target a full-height panel (editor) — use the frozen anchorTop
-    // captured at measurement time so the card doesn't jiggle when note content
-    // swaps during pre-navigation. On mobile add an extra 30% shift (60% total)
-    // since the editor fills the full screen and needs more clearance.
+    // Steps that target a full-height panel (editor).
+    // On mobile: use a pure viewport-relative position (safeVh * 0.3) so all
+    // four editor cards land in exactly the same spot regardless of when the
+    // measurement was taken or whether the browser chrome is shown/hidden.
+    // On desktop: use the frozen anchorTop from measurement time + 30% shift.
     if (step.target === '[data-tutorial="editor"]') {
-      const shift = cardH * (isMobile ? 0.6 : 0.3);
-      const anchorTop = (rect.anchorTop ?? (rect.top + 60)) + shift;
-      const top = Math.max(12, Math.min(anchorTop, safeVh - cardH - 12));
+      const top = isMobile
+        ? Math.max(12, Math.min(Math.round(safeVh * 0.3), safeVh - cardH - 12))
+        : Math.max(12, Math.min((rect.anchorTop ?? (rect.top + 60)) + cardH * 0.3, safeVh - cardH - 12));
       return {
         position: 'fixed',
         top,
