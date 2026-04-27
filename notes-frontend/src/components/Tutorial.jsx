@@ -17,6 +17,9 @@ function buildSteps(isMobile) {
       body: 'Your workspaces live here. Each workspace organizes a type of tracking — like Meals or Workouts.',
       target: '[data-tutorial="workspace-list"]',
       placement: 'right',
+      // On mobile the workspace-list fills the screen; anchor the card just
+      // below the note-list instead so it's visually near the listed notes.
+      mobileAnchor: '[data-tutorial="note-list"]',
     },
     {
       id: 'notes',
@@ -58,6 +61,8 @@ function buildSteps(isMobile) {
       body: 'Use the agent to ask questions about your history — trends, totals, weekly summaries, anything.',
       target: '[data-tutorial="chat-panel"]',
       placement: 'left',
+      // On mobile the chat panel is on the ai tab — navigate there first.
+      navigate: 'chat',
     },
     {
       id: 'model-selector',
@@ -139,7 +144,18 @@ export default function Tutorial({
   // ── Navigation helper ─────────────────────────────────────────────────────
 
   const navigateTo = useCallback(async (which) => {
+    if (which === 'chat') {
+      // On mobile, switch to the ai tab so the chat panel becomes visible.
+      // On desktop this is a no-op (mobile-ai-tab doesn't exist, chat always visible).
+      document.querySelector('[data-tutorial="mobile-ai-tab"]')?.click();
+      await waitForElement('[data-tutorial="chat-panel"]');
+      return;
+    }
+
     if (which === 'chat-settings') {
+      // On mobile, ensure the ai tab is active first.
+      document.querySelector('[data-tutorial="mobile-ai-tab"]')?.click();
+      await waitForElement('[data-tutorial="chat-panel"]');
       // Open the settings dropdown if it isn't already open
       const alreadyOpen = !!document.querySelector('[data-tutorial="chat-settings-dropdown"]');
       if (!alreadyOpen) {
@@ -244,12 +260,25 @@ export default function Tutorial({
     const tabBarH = document.querySelector('.mobile-tab-bar')?.offsetHeight ?? 0;
     const safeVh = vh - tabBarH;
 
+    // Mobile anchor override: some steps have a mobileAnchor selector that
+    // gives a better card position than the spotlight rect (e.g. workspace-list
+    // fills the screen, so anchor below the note-list instead).
+    if (isMobile && step.mobileAnchor) {
+      const anchorEl = document.querySelector(step.mobileAnchor);
+      if (anchorEl) {
+        const aRect = anchorEl.getBoundingClientRect();
+        const top = Math.max(12, Math.min(aRect.bottom + 12, safeVh - cardH - 12));
+        return { position: 'fixed', top, left: '50%', transform: 'translateX(-50%)' };
+      }
+    }
+
     // Steps that target a full-height panel (editor) — use the frozen anchorTop
     // captured at measurement time so the card doesn't jiggle when note content
-    // swaps during pre-navigation. Shift down by 30% of card height so the card
-    // sits a bit below the entries rather than right against them.
+    // swaps during pre-navigation. On mobile add an extra 30% shift (60% total)
+    // since the editor fills the full screen and needs more clearance.
     if (step.target === '[data-tutorial="editor"]') {
-      const anchorTop = (rect.anchorTop ?? (rect.top + 60)) + cardH * 0.3;
+      const shift = cardH * (isMobile ? 0.6 : 0.3);
+      const anchorTop = (rect.anchorTop ?? (rect.top + 60)) + shift;
       const top = Math.max(12, Math.min(anchorTop, safeVh - cardH - 12));
       return {
         position: 'fixed',
