@@ -142,6 +142,32 @@ Prior chat turns are now loaded from `chat_messages` and passed to the Anthropic
 
 ---
 
+## Phase 9 — Tutorial System & Auth Registration Flow (2026-04-27)
+
+### 21. Explicit rate limit on `POST /onboarding/setup`
+**File:** `app/api/onboarding.py`
+
+The endpoint previously relied on the global `100/minute` default. Because each call does two DB inserts (workspaces + notes) and enqueues two parse jobs, a tight explicit `@limiter.limit("5/minute")` was added. Normal users hit this endpoint once at account creation; the lower cap prevents job queue abuse with negligible UX impact.
+
+### 22. Auth form fields cleared on mode switch
+**File:** `notes-frontend/src/auth/AuthPage.jsx`
+
+`toggleMode()` previously preserved the `email` and `password` React state when switching between login and register views. After registration, clicking "Back to log in" then "Register" would pre-fill the form with the previous credentials. Fixed by clearing both fields in `toggleMode()`. No security regression — this is a UX hardening that also reduces the lifetime of credentials held in component state.
+
+### 23. Onboarding system — no new attack surface
+**Files:** `app/api/onboarding.py`, `notes-frontend/src/components/Tutorial.jsx`, `notes-frontend/src/components/MobileShell.jsx`
+
+Review findings:
+- All new endpoints use `Depends(get_current_user)` — no unauthenticated surface added.
+- All DB queries are parameterized — no SQL injection risk.
+- Advisory lock (`pg_advisory_xact_lock`) serializes concurrent requests per user — race condition eliminated.
+- `client_date` is format-validated (`^\d{4}-\d{2}-\d{2}$`) and user-scoped; spoofing only affects the user's own sample entry date.
+- Frontend `data-tutorial` attributes are DOM markers only — no sensitive data exposed.
+- `localStorage` tutorial completion key is user-scoped (`macros_tutorial_done_{user_id}`).
+- Tutorial navigation (`navigateTo`) uses hardcoded selectors and is not driven by user input — no injection risk.
+
+---
+
 ## Phase 8 — AI Tool Reliability & Timezone Fixes (2026-04-22)
 
 ### 20. `client_date` validated on sync and chat endpoints

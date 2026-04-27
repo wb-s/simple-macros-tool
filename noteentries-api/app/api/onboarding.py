@@ -7,9 +7,10 @@ Returns workspace/note/entry IDs needed for tutorial navigation.
 """
 import uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from app.auth.dependencies import get_current_user
+from app.core.rate_limit import limiter
 from app.db.pool import get_conn
 from app.jobs.queue import enqueue_parse
 
@@ -91,7 +92,9 @@ async def _ensure_sample_entry(
 
 
 @router.post("/setup")
+@limiter.limit("5/minute")
 async def onboarding_setup(
+    request: Request,
     body: OnboardingSetupBody,
     user_id: str = Depends(get_current_user),
 ):
