@@ -163,16 +163,28 @@ export default function Tutorial({
 
   // ── Compute spotlight rect ────────────────────────────────────────────────
 
+  // Builds the rect for a given step and, for editor steps, attaches a stable
+  // anchorTop (editor-header bottom) so cardStyle() doesn't need to re-query
+  // the DOM on every render — preventing card jiggle when note content swaps.
+  function buildRectForStep(s) {
+    const r = s.targets
+      ? getUnionRect(s.targets)
+      : (s.target ? getSpotlightRect(s.target) : null);
+    if (r && s.target === '[data-tutorial="editor"]') {
+      const headerEl = document.querySelector('.editor-header');
+      r.anchorTop = headerEl ? headerEl.getBoundingClientRect().bottom + 16 : r.top + 60;
+    }
+    return r;
+  }
+
   const measureRect = useCallback(() => {
     // Update rect and rectForStep together so they're always in sync.
     // Using stepIndexRef avoids stale closure without adding stepIndex to deps
     // (which would re-register the resize listener on every step change).
-    const newRect = step.targets
-      ? getUnionRect(step.targets)
-      : (step.target ? getSpotlightRect(step.target) : null);
+    const newRect = buildRectForStep(step);
     setRect(newRect);
     setRectForStep(stepIndexRef.current);
-  }, [step.target, step.targets]);
+  }, [step.target, step.targets]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let cancelled = false;
@@ -225,15 +237,12 @@ export default function Tutorial({
     const cardH = cardRef.current?.offsetHeight ?? 160;
     const cardW = cardRef.current?.offsetWidth ?? 300;
 
-    // Steps that target a full-height panel (editor) — anchor all four editor
-    // cards to the same stable position: just below the editor header. This
-    // keeps the card in a consistent spot across all editor steps and while
-    // notes are loading between them.
+    // Steps that target a full-height panel (editor) — use the frozen anchorTop
+    // captured at measurement time so the card doesn't jiggle when note content
+    // swaps during pre-navigation. Shift down by 30% of card height so the card
+    // sits a bit below the entries rather than right against them.
     if (step.target === '[data-tutorial="editor"]') {
-      const headerEl = document.querySelector('.editor-header');
-      const anchorTop = headerEl
-        ? headerEl.getBoundingClientRect().bottom + 16
-        : rect.top + 60;
+      const anchorTop = (rect.anchorTop ?? (rect.top + 60)) + cardH * 0.3;
       const top = Math.max(12, Math.min(anchorTop, vh - cardH - 12));
       return {
         position: 'fixed',
@@ -306,9 +315,7 @@ export default function Tutorial({
       // and spotlight appear simultaneously with no intermediate gap.
       navigateTo(nextStep.navigate).then(async () => {
         await new Promise((r) => setTimeout(r, 80));
-        const newRect = nextStep.targets
-          ? getUnionRect(nextStep.targets)
-          : (nextStep.target ? getSpotlightRect(nextStep.target) : null);
+        const newRect = buildRectForStep(nextStep);
         setRect(newRect);
         setRectForStep(nextIndex);
         setStepIndex(nextIndex);
