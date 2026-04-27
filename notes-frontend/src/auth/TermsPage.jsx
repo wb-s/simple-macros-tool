@@ -6,7 +6,7 @@ export default function TermsPage() {
       <div className="legal-container">
         <a className="legal-back" href="/">← Back to app</a>
         <h1 className="legal-title">Terms of Service</h1>
-        <p className="legal-meta"><strong>Effective Date:</strong> April 12, 2026</p>
+        <p className="legal-meta"><strong>Effective Date:</strong> April 27, 2026</p>
 
         <p>Welcome to Macros App by Underground Studios ("Company," "we," "our," or "us"). These Terms govern your use of our services ("Service").</p>
         <p>By using the Service, you agree to these Terms.</p>
@@ -127,7 +127,10 @@ export default function TermsPage() {
         <h2>16. Governing Law</h2>
         <p>These Terms are governed by the laws of Arizona, United States.</p>
 
-        <h2>17. Contact</h2>
+        <h2>17. Severability</h2>
+        <p>If any provision of these Terms is found to be unenforceable or invalid under applicable law, that provision will be limited or eliminated to the minimum extent necessary so that these Terms shall otherwise remain in full force and effect.</p>
+
+        <h2>18. Contact</h2>
         <p><a href="mailto:legal@undergroundstudios.io">legal@undergroundstudios.io</a></p>
       </div>
     </div>
