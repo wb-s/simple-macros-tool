@@ -70,7 +70,7 @@ function buildSteps(isMobile) {
       navigate: 'chat',
       // Anchor card just below the chat header bar on mobile, shifted down 30%.
       mobileAnchor: '[data-tutorial="chat-header"]',
-      mobileAnchorOffset: 0.3,
+      mobileAnchorOffset: 0.55,
     },
     {
       id: 'model-selector',
