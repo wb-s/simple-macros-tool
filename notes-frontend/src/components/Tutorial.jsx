@@ -185,6 +185,9 @@ export default function Tutorial({
         setRectForStep(stepIndexRef.current);
         return;
       }
+      // Step was pre-navigated by handleNext — rect and rectForStep are already
+      // set for this step in one atomic batch. Skip navigation and measurement.
+      if (rectForStep === stepIndexRef.current) return;
       // Steps with a spotlight: leave rect at the previous step's value while
       // navigating — the old spotlight stays visible with no flash.
       if (step.navigate) {
@@ -285,8 +288,28 @@ export default function Tutorial({
   function handleNext() {
     if (isLast) {
       handleComplete();
+      return;
+    }
+
+    const nextIndex = stepIndex + 1;
+    const nextStep = steps[nextIndex];
+
+    if (nextStep.navigate) {
+      // Pre-navigate: keep the current card and spotlight fully visible while
+      // the note loads. Once navigation + measurement are done, update
+      // stepIndex, rect, and rectForStep in one React batch so the new card
+      // and spotlight appear simultaneously with no intermediate gap.
+      navigateTo(nextStep.navigate).then(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+        const newRect = nextStep.targets
+          ? getUnionRect(nextStep.targets)
+          : (nextStep.target ? getSpotlightRect(nextStep.target) : null);
+        setRect(newRect);
+        setRectForStep(nextIndex);
+        setStepIndex(nextIndex);
+      });
     } else {
-      setStepIndex((i) => i + 1);
+      setStepIndex(nextIndex);
     }
   }
 
