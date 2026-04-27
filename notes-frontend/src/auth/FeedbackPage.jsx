@@ -20,7 +20,7 @@ export default function FeedbackPage() {
       const res = await fetch(`${BASE}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), message: message.trim() }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim() || null, message: message.trim(), website: '' }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -48,6 +48,16 @@ export default function FeedbackPage() {
           </div>
         ) : (
           <form className="feedback-form" onSubmit={handleSubmit}>
+            {/* Honeypot — hidden from real users, bots fill it in */}
+            <input
+              type="text"
+              name="website"
+              style={{ display: 'none' }}
+              tabIndex={-1}
+              autoComplete="off"
+              readOnly
+            />
+
             <label className="feedback-label" htmlFor="fb-name">Name <span className="feedback-optional">(optional)</span></label>
             <input
               id="fb-name"
@@ -57,6 +67,7 @@ export default function FeedbackPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={status === 'sending'}
+              maxLength={200}
             />
 
             <label className="feedback-label" htmlFor="fb-email">Email <span className="feedback-optional">(optional — include if you'd like a reply)</span></label>
@@ -68,6 +79,7 @@ export default function FeedbackPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={status === 'sending'}
+              maxLength={320}
             />
 
             <label className="feedback-label" htmlFor="fb-message">Message</label>
@@ -79,7 +91,9 @@ export default function FeedbackPage() {
               onChange={(e) => setMessage(e.target.value)}
               required
               disabled={status === 'sending'}
+              maxLength={5000}
             />
+            <span className="feedback-char-count">{message.length} / 5000</span>
 
             {status === 'error' && <p className="feedback-error">{error}</p>}
 
