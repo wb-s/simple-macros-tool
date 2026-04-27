@@ -39,7 +39,7 @@ export default function FeedbackPage() {
         <a className="legal-back" href="/">← Back to app</a>
         <h1 className="legal-title">Feedback</h1>
         <p className="feedback-intro">
-          Have a suggestion, found a bug, or just want to say hello? We read every message.
+          Provide your feedback and we will make the app better. We read every message.
         </p>
 
         {status === 'sent' ? (
