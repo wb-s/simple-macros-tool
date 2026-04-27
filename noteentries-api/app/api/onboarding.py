@@ -112,16 +112,26 @@ async def onboarding_setup(
         "Deadlift 1x5 @ 225lb"
     )
 
-    async with get_conn() as conn:
-        meals_ws_id, meals_note_id = await _ensure_workspace_and_note(conn, uid, "Meals")
-        workouts_ws_id, workouts_note_id = await _ensure_workspace_and_note(conn, uid, "Workouts")
+    # Derive a stable 64-bit lock key from the user UUID. The lower 64 bits of
+    # the 128-bit UUID give a well-distributed positive integer. Collision
+    # probability between any two users is ~1 in 2^63 — negligible, and the
+    # only effect of a collision would be unnecessary serialization, not
+    # incorrect data. The lock is transaction-scoped and releases automatically.
+    lock_key = uid.int & 0x7FFFFFFFFFFFFFFF
 
-        meal_entry_id = await _ensure_sample_entry(
-            conn, uid, meals_ws_id, meals_note_id, meal_sample, client_date
-        )
-        workout_entry_id = await _ensure_sample_entry(
-            conn, uid, workouts_ws_id, workouts_note_id, workout_sample, client_date
-        )
+    async with get_conn() as conn:
+        async with conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock($1)", lock_key)
+
+            meals_ws_id, meals_note_id = await _ensure_workspace_and_note(conn, uid, "Meals")
+            workouts_ws_id, workouts_note_id = await _ensure_workspace_and_note(conn, uid, "Workouts")
+
+            meal_entry_id = await _ensure_sample_entry(
+                conn, uid, meals_ws_id, meals_note_id, meal_sample, client_date
+            )
+            workout_entry_id = await _ensure_sample_entry(
+                conn, uid, workouts_ws_id, workouts_note_id, workout_sample, client_date
+            )
 
     # Enqueue parsing for sample entries (best-effort)
     try:
