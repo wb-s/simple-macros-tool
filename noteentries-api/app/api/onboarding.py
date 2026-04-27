@@ -8,13 +8,16 @@ Returns workspace/note/entry IDs needed for tutorial navigation.
 import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from app.auth.dependencies import get_current_user
 from app.db.pool import get_conn
 from app.jobs.queue import enqueue_parse
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
-_WORKOUT_SAMPLE = "Bench press 3x10 @ 135lb, squat 3x8 @ 185lb, deadlift 1x5 @ 225lb"
+
+class OnboardingSetupBody(BaseModel):
+    client_date: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
 
 
 async def _ensure_workspace_and_note(conn, user_id: uuid.UUID, ws_name: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -50,15 +53,16 @@ async def _ensure_workspace_and_note(conn, user_id: uuid.UUID, ws_name: str) -> 
 
 
 async def _ensure_sample_entry(
-    conn, user_id: uuid.UUID, ws_id: uuid.UUID, note_id: uuid.UUID, sample_text: str
+    conn, user_id: uuid.UUID, ws_id: uuid.UUID, note_id: uuid.UUID,
+    sample_text: str, client_date,
 ) -> uuid.UUID:
-    """Insert sample entry if the note has no entries yet. Returns entry_id.
+    """Insert the sample entry if the note has no entries yet. Returns entry_id.
 
-    Idempotency is note-level (any existing entry = already set up) rather than
-    text-level, so a date header in the sample text doesn't break re-runs.
+    Idempotency is note-level: any existing entry means setup already ran.
+    In normal operation onboarding_setup is called exactly once per user
+    (AppShell mounts once; loadAll runs once), so this guard is a safety
+    net rather than a routine code path.
     """
-    today = datetime.now(timezone.utc).date()
-
     existing = await conn.fetchrow(
         "SELECT id FROM entry_raw WHERE note_id = $1 LIMIT 1",
         note_id,
@@ -73,7 +77,7 @@ async def _ensure_sample_entry(
             (id, note_id, workspace_id, user_id, raw_text, position, collapsed, client_date)
         VALUES ($1, $2, $3, $4, $5, 0, FALSE, $6)
         """,
-        entry_id, note_id, ws_id, user_id, sample_text, today,
+        entry_id, note_id, ws_id, user_id, sample_text, client_date,
     )
     await conn.execute(
         """
@@ -87,14 +91,25 @@ async def _ensure_sample_entry(
 
 
 @router.post("/setup")
-async def onboarding_setup(user_id: str = Depends(get_current_user)):
+async def onboarding_setup(
+    body: OnboardingSetupBody,
+    user_id: str = Depends(get_current_user),
+):
     uid = uuid.UUID(user_id)
 
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    date_str = body.client_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    client_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+
     meal_sample = (
-        f"{today_str}\n"
+        f"{date_str}\n"
         "Breakfast: 2 scrambled eggs, toast with butter, black coffee\n"
         "Lunch: Peanut butter and jelly sandwich"
+    )
+    workout_sample = (
+        f"{date_str}\n"
+        "Bench press 3x10 @ 135lb\n"
+        "Squat 3x8 @ 185lb\n"
+        "Deadlift 1x5 @ 225lb"
     )
 
     async with get_conn() as conn:
@@ -102,10 +117,10 @@ async def onboarding_setup(user_id: str = Depends(get_current_user)):
         workouts_ws_id, workouts_note_id = await _ensure_workspace_and_note(conn, uid, "Workouts")
 
         meal_entry_id = await _ensure_sample_entry(
-            conn, uid, meals_ws_id, meals_note_id, meal_sample
+            conn, uid, meals_ws_id, meals_note_id, meal_sample, client_date
         )
         workout_entry_id = await _ensure_sample_entry(
-            conn, uid, workouts_ws_id, workouts_note_id, _WORKOUT_SAMPLE
+            conn, uid, workouts_ws_id, workouts_note_id, workout_sample, client_date
         )
 
     # Enqueue parsing for sample entries (best-effort)

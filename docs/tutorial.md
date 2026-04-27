@@ -33,9 +33,11 @@ The settings row is always written on first visit regardless of which branch is 
 
 `POST /onboarding/setup` is called once per new user, immediately after `GET /settings` returns `tutorial_completed: false`.
 
-It is idempotent at the note level: if the target note already has any entry, no new entry is inserted and the existing entry's ID is returned. This prevents duplicates if the endpoint is called more than once (e.g. a page reload before the tutorial completes).
+It is idempotent at the note level: if the target note already has any entry, no new entry is inserted and the existing entry's ID is returned. In normal operation the endpoint is called exactly once per user — AppShell mounts once, `loadAll` runs once, and `onboarding_setup` is called once. The note-level guard is a safety net rather than a routine code path.
 
-**Meal sample entry** (built at request time so the date is always correct):
+The frontend sends the user's local date (`new Date().toLocaleDateString('en-CA')`, which returns `YYYY-MM-DD`) in the request body as `client_date`. The backend uses this for both sample entry date headers, falling back to server UTC if absent.
+
+**Meal sample entry:**
 ```
 YYYY-MM-DD
 Breakfast: 2 scrambled eggs, toast with butter, black coffee
@@ -44,7 +46,10 @@ Lunch: Peanut butter and jelly sandwich
 
 **Workout sample entry:**
 ```
-Bench press 3x10 @ 135lb, squat 3x8 @ 185lb, deadlift 1x5 @ 225lb
+YYYY-MM-DD
+Bench press 3x10 @ 135lb
+Squat 3x8 @ 185lb
+Deadlift 1x5 @ 225lb
 ```
 
 Both entries are inserted into `entry_raw` and a `pending` row is written to `entry_parsed`. The parse worker picks them up asynchronously — parsing failures do not block the tutorial.
@@ -60,12 +65,12 @@ The endpoint returns workspace, note, and entry IDs for both workspaces so the t
 | 1 | `welcome` | — | Full-overlay card, centered |
 | 2 | `workspaces` | `[data-tutorial="workspace-list"]` | Card placed to the right of the panel |
 | 3 | `notes` | `[data-tutorial="note-list"]` | Card placed below/above spotlight |
-| 4 | `meal-entry` | `[data-tutorial="editor"]` | Navigates to Meals note; card pinned to bottom-center |
-| 5 | `workout-entry` | `[data-tutorial="editor"]` | Navigates to Workouts note; card pinned to bottom-center |
-| 6 | `editor-write` | `[data-tutorial="editor"]` | Card pinned to bottom-center |
+| 4 | `meal-entry` | `[data-tutorial="editor"]` | Navigates to Meals note; card centered vertically within editor rect |
+| 5 | `workout-entry` | `[data-tutorial="editor"]` | Navigates to Workouts note; card centered vertically within editor rect |
+| 6 | `editor-write` | `[data-tutorial="editor"]` | Card centered vertically within editor rect |
 | 7 | `editor-create` | `[data-tutorial="editor"]` | Mobile/desktop copy differs (double-tap Enter vs Shift+Enter) |
-| 8 | `chat` | `[data-tutorial="chat-panel"]` | Card placed below/above spotlight |
-| 9 | `model-selector` | `[data-tutorial="chat-settings-btn"]` | "Done" on this step calls `onComplete` |
+| 8 | `chat` | `[data-tutorial="chat-panel"]` | Card placed to the left of the panel |
+| 9 | `model-selector` | `[data-tutorial="chat-settings-btn"]` | Card placed to the left of the panel; "Done" calls `onComplete` |
 
 Navigation steps (4, 5) call `onSelectFile` then poll for `[data-tutorial="editor"]` to appear (up to 2 s) before measuring the spotlight rect.
 
@@ -76,9 +81,10 @@ Navigation steps (4, 5) call `onSelectFile` then poll for `[data-tutorial="edito
 `cardStyle()` in `Tutorial.jsx` resolves position in this priority order:
 
 1. **No rect** (welcome step or element not found) → fixed center of viewport
-2. **Editor target** → fixed to bottom-center of viewport (`bottom: 24px, left: 50%`)
-3. **`placement: 'right'`** → to the right of the spotlight rect if there is enough horizontal space; falls back to below/above if not
-4. **Default** → below the spotlight if `spaceBelow ≥ cardHeight + 16px` or `spaceBelow ≥ spaceAbove`; otherwise above
+2. **Editor target** → centered vertically within the editor's bounding rect, horizontally centered in the viewport; keeps the card near the entries rather than at the screen edge
+3. **`placement: 'left'`** → to the left of the spotlight rect if there is enough horizontal space; falls back to below/above if not
+4. **`placement: 'right'`** → to the right of the spotlight rect if there is enough horizontal space; falls back to below/above if not
+5. **Default** → below the spotlight if `spaceBelow ≥ cardHeight + 16px` or `spaceBelow ≥ spaceAbove`; otherwise above
 
 All positions are clamped to the viewport with a 12 px margin.
 

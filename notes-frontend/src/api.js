@@ -85,7 +85,9 @@ export const api = {
   acceptAgreements: () => req('POST', '/agreements/accept'),
 
   // Onboarding / tutorial
-  onboardingSetup: () => req('POST', '/onboarding/setup'),
+  onboardingSetup: () => req('POST', '/onboarding/setup', {
+    client_date: new Date().toLocaleDateString('en-CA'),
+  }),
   completeTutorial: () => req('POST', '/settings/tutorial-complete'),
 };
 
