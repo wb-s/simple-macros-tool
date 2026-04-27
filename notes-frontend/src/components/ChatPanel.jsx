@@ -217,7 +217,7 @@ export default function ChatPanel({ style }) {
       </div>
 
       {showSettings && (
-        <div className="chat-settings">
+        <div className="chat-settings" data-tutorial="chat-settings-dropdown">
           <p className="chat-settings-label">Provider</p>
           <div className="chat-provider-toggle">
             {['anthropic', 'openai'].map((p) => (

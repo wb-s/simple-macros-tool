@@ -63,8 +63,8 @@ function buildSteps(isMobile) {
       id: 'model-selector',
       title: 'AI Provider',
       body: 'Click the gear icon to choose your AI provider or use your own API key.',
-      target: '[data-tutorial="chat-settings-btn"]',
-      placement: 'left',
+      navigate: 'chat-settings',
+      targets: ['[data-tutorial="chat-settings-btn"]', '[data-tutorial="chat-settings-dropdown"]'],
     },
   ];
 }
@@ -86,6 +86,18 @@ function getSpotlightRect(target) {
     bottom: r.bottom + PADDING,
     right: r.right + PADDING,
   };
+}
+
+function getUnionRect(selectors) {
+  const rects = selectors
+    .map((s) => document.querySelector(s)?.getBoundingClientRect())
+    .filter(Boolean);
+  if (rects.length === 0) return null;
+  const top    = Math.min(...rects.map((r) => r.top))    - PADDING;
+  const left   = Math.min(...rects.map((r) => r.left))   - PADDING;
+  const bottom = Math.max(...rects.map((r) => r.bottom)) + PADDING;
+  const right  = Math.max(...rects.map((r) => r.right))  + PADDING;
+  return { top, left, bottom, right, width: right - left, height: bottom - top };
 }
 
 // ── Poll for an element to appear after navigation ────────────────────────────
@@ -121,6 +133,16 @@ export default function Tutorial({
   // ── Navigation helper ─────────────────────────────────────────────────────
 
   const navigateTo = useCallback(async (which) => {
+    if (which === 'chat-settings') {
+      // Open the settings dropdown if it isn't already open
+      const alreadyOpen = !!document.querySelector('[data-tutorial="chat-settings-dropdown"]');
+      if (!alreadyOpen) {
+        document.querySelector('[data-tutorial="chat-settings-btn"]')?.click();
+      }
+      await waitForElement('[data-tutorial="chat-settings-dropdown"]');
+      return;
+    }
+
     if (!onboardingData) return;
     const wsId = which === 'meals'
       ? onboardingData.meals_workspace_id
@@ -136,13 +158,20 @@ export default function Tutorial({
   // ── Compute spotlight rect ────────────────────────────────────────────────
 
   const measureRect = useCallback(() => {
-    setRect(step.target ? getSpotlightRect(step.target) : null);
-  }, [step.target]);
+    if (step.targets) {
+      setRect(getUnionRect(step.targets));
+    } else {
+      setRect(step.target ? getSpotlightRect(step.target) : null);
+    }
+  }, [step.target, step.targets]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function setup() {
+      // Reset immediately so the card is hidden while navigating/measuring,
+      // preventing it from flashing at the previous step's position.
+      setRect(null);
       if (step.navigate) {
         await navigateTo(step.navigate);
       }
@@ -266,7 +295,8 @@ export default function Tutorial({
         <div className="tut-overlay tut-overlay--full" />
       )}
 
-      {/* Card */}
+      {/* Card — hidden until rect is measured for steps that have a target */}
+      {(rect !== null || (!step.target && !step.targets)) && (
       <div className="tut-card" style={cardStyle()} ref={cardRef}>
         <div className="tut-card-header">
           <span className="tut-step-count">{stepIndex + 1} / {steps.length}</span>
@@ -283,6 +313,7 @@ export default function Tutorial({
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }
