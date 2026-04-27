@@ -20,13 +20,12 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    // Get initial session (restores from localStorage automatically)
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-    });
-
-    // Subscribe to auth state changes (login, logout, token refresh)
+    // onAuthStateChange fires INITIAL_SESSION on subscribe with the current
+    // session (or null), covering the initial load without a separate getSession()
+    // call. Using both was a race condition: getSession() could resolve with null
+    // before URL-based tokens were processed, briefly setting user=null and
+    // unmounting AppShell, then SIGNED_IN would remount it — causing loadAll
+    // and onboarding_setup to run twice concurrently.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);

@@ -325,7 +325,7 @@ export default function Editor({ file, fileLoading, onSave, onRename, onShareCha
   }
 
   return (
-    <div className="editor">
+    <div className="editor" data-tutorial="editor">
       <div className="editor-header">
         <InlineEdit
           value={file.name}
@@ -355,7 +355,7 @@ export default function Editor({ file, fileLoading, onSave, onRename, onShareCha
         </button>
       </div>
 
-      <div className="editor-body" onClick={(e) => {
+      <div className="editor-body" data-tutorial="editor-entries" onClick={(e) => {
         if (e.target !== e.currentTarget) return;
         if (window.matchMedia('(max-width: 768px)').matches) return;
         if (window.getSelection()?.toString()) return;

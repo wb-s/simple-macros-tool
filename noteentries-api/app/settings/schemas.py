@@ -10,3 +10,4 @@ class SettingsUpdate(BaseModel):
 class SettingsOut(BaseModel):
     panel_title: str
     updated_at: datetime
+    tutorial_completed: bool = True

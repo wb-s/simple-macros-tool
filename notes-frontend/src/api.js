@@ -83,6 +83,12 @@ export const api = {
   // Legal agreements
   getAgreementStatus: () => req('GET', '/agreements/status'),
   acceptAgreements: () => req('POST', '/agreements/accept'),
+
+  // Onboarding / tutorial
+  onboardingSetup: () => req('POST', '/onboarding/setup', {
+    client_date: new Date().toLocaleDateString('en-CA'),
+  }),
+  completeTutorial: () => req('POST', '/settings/tutorial-complete'),
 };
 
 export async function streamChat(message, provider, keySource, onChunk, onDone, onError) {

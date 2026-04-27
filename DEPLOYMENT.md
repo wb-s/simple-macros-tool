@@ -24,7 +24,7 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    ```
    Or paste each file into **Supabase dashboard → SQL Editor** and run.
 
-4. Run migrations **006, 007, 008, 009, 010, and 011 in Supabase SQL Editor only** — these reference `auth.users` or use Supabase-specific functions only accessible from within Supabase (not via external `psql`):
+4. Run migrations **006, 007, 008, 009, 010, 011, 013, 015, and 016 in Supabase SQL Editor only** — these reference `auth.users` or use Supabase-specific functions only accessible from within Supabase (not via external `psql`):
    - Open **Supabase dashboard → SQL Editor**
    - Paste and run `noteentries-api/app/db/migrations/006_users.sql`
    - Paste and run `noteentries-api/app/db/migrations/007_user_cascade_delete.sql`
@@ -32,6 +32,9 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
    - Paste and run `noteentries-api/app/db/migrations/009_user_ai_keys.sql`
    - Paste and run `noteentries-api/app/db/migrations/010_chat_messages.sql`
    - Paste and run `noteentries-api/app/db/migrations/011_chat_cleared_at.sql`
+   - Paste and run `noteentries-api/app/db/migrations/013_user_agreements.sql`
+   - Paste and run `noteentries-api/app/db/migrations/015_tutorial.sql`
+   - Paste and run `noteentries-api/app/db/migrations/016_user_settings_cascade.sql`
 
    **006** creates a trigger that provisions default workspaces ("Meals", "Workouts") and a note named for the current month/year for every new organic signup. Skipped for bulk-imported users with `raw_app_meta_data: {"skip_provisioning": true}`.
 
@@ -45,17 +48,25 @@ The API has its own tables (workspaces, notes, entries, etc.) that need to be cr
 
    **011** adds `chat_cleared_at` column to `user_settings`. Tracks when a user last cleared their conversation — messages older than this timestamp are hidden from the history response but retained in the database.
 
-   - Paste and run `noteentries-api/app/db/migrations/013_user_agreements.sql`
-
    **013** creates the `user_agreements` table for tracking ToS and Privacy Policy acceptance per user. One row per user (upserted on re-acceptance). Stores `tos_version` and `privacy_version` as date strings — bumping either in `config.py` triggers re-acceptance for all users on next login.
 
-5. Run migration **012** via psql or SQL Editor (no `auth.users` dependency):
+   **015** adds `tutorial_completed` column to `user_settings` (DEFAULT TRUE for existing users). New accounts get FALSE, which triggers the onboarding tutorial on first login. See `docs/tutorial.md` for the full design.
+
+   **016** adds a cascading foreign key from `user_settings` to `auth.users`. Previously missing — deleting an account left the settings row orphaned while workspaces and notes were correctly cleaned up by migration 007.
+
+5. Run migrations **012** and **014** via psql or SQL Editor (no `auth.users` dependency):
    ```bash
    PGPASSWORD=<password> psql \
      "postgresql://postgres@db.<project-ref>.supabase.co:5432/postgres?sslmode=require" \
      -f noteentries-api/app/db/migrations/012_health_metrics.sql
+
+   PGPASSWORD=<password> psql \
+     "postgresql://postgres@db.<project-ref>.supabase.co:5432/postgres?sslmode=require" \
+     -f noteentries-api/app/db/migrations/014_entry_client_date.sql
    ```
    **012** replaces the scalar `body_weight` column on `entry_parsed` with a `health_metrics JSONB` column. Existing `body_weight` values are migrated into the new column as `{"body_weight": <value>}` before the old column is dropped. Adds a GIN index for efficient querying of metric types. This design is extensible — new health metrics (heart rate, HRV, etc.) can be stored without further migrations.
+
+   **014** adds `client_date DATE` to `entry_raw`. Stores the user's local date at the time of entry creation so the parse worker can resolve relative date tokens ("today", "yesterday") correctly regardless of timezone. NULL for entries created before this migration — the parser falls back to server UTC.
 
 ### 1.2 Configure Auth — Site URL and Redirect URLs
 
@@ -221,6 +232,11 @@ No code change required — this was intentionally left at the infrastructure la
 - [ ] Register a new account — confirm the ToS/Privacy checkbox is present and blocks submission if unchecked
 - [ ] Log in with an existing account — confirm the agreement gate modal appears (since no acceptance is recorded yet) and disappears after clicking "I agree — continue"
 - [ ] Open account menu (click email) → confirm "Terms of Service" and "Privacy Policy" links appear at the bottom
+- [ ] Sign up with a brand-new account → complete email verification → accept ToS/Privacy → confirm the 9-step onboarding tutorial starts automatically
+- [ ] Confirm sample entries appear in the Meals and Workouts notes (date header + breakfast/lunch in Meals; bench press block in Workouts)
+- [ ] Step through the tutorial — confirm spotlight highlights the correct element at each step and the card is fully visible
+- [ ] Click "Done" on the last step — confirm the tutorial dismisses and does not reappear on next login
+- [ ] Delete the test account → confirm its row is removed from `user_settings` in Supabase (no orphaned row)
 
 ---
 

@@ -22,6 +22,7 @@ function loadLocalState() {
 export default function ChatPanel({ style }) {
   const local = loadLocalState();
   const [messages, setMessages] = useState([]);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -34,14 +35,21 @@ export default function ChatPanel({ style }) {
   const [keySource, setKeySource] = useState(local.keySource);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const didFirstScroll = useRef(false);
 
   useEffect(() => {
     api.listAiKeys().then(setKeys).catch(() => {});
-    api.getMessages().then((rows) => setMessages(dbRowsToMessages(rows))).catch(() => {});
+    api.getMessages()
+      .then((rows) => setMessages(dbRowsToMessages(rows)))
+      .catch(() => {})
+      .finally(() => setMessagesLoaded(true));
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length === 0) return;
+    const behavior = didFirstScroll.current ? 'smooth' : 'instant';
+    didFirstScroll.current = true;
+    bottomRef.current?.scrollIntoView({ behavior });
   }, [messages]);
 
   const keyFor = (provider) => keys.find((k) => k.provider === provider);
@@ -189,8 +197,8 @@ export default function ChatPanel({ style }) {
   const setNewKeyVal = activeProvider === 'anthropic' ? setNewAnthropicKey : setNewOpenAiKey;
 
   return (
-    <div className="chat-panel" style={style}>
-      <div className="chat-header">
+    <div className="chat-panel" style={style} data-tutorial="chat-panel">
+      <div className="chat-header" data-tutorial="chat-header">
         <div className="chat-header-left">
           <span className="chat-title">Agent</span>
           <span className="chat-provider-badge">{PROVIDER_LABELS[activeProvider]}</span>
@@ -199,6 +207,7 @@ export default function ChatPanel({ style }) {
           className="chat-settings-btn"
           onClick={() => setShowSettings((s) => !s)}
           title="Settings"
+          data-tutorial="chat-settings-btn"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />
@@ -208,7 +217,7 @@ export default function ChatPanel({ style }) {
       </div>
 
       {showSettings && (
-        <div className="chat-settings">
+        <div className="chat-settings" data-tutorial="chat-settings-dropdown">
           <p className="chat-settings-label">Provider</p>
           <div className="chat-provider-toggle">
             {['anthropic', 'openai'].map((p) => (
@@ -288,7 +297,7 @@ export default function ChatPanel({ style }) {
         if (window.getSelection()?.toString()) return;
         inputRef.current?.focus();
       }}>
-        {messages.length === 0 ? (
+        {messagesLoaded && messages.length === 0 ? (
           <div className="chat-placeholder">
             <div className="chat-placeholder-icon">✦</div>
             <p className="chat-placeholder-text">
