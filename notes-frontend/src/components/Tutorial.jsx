@@ -21,13 +21,16 @@ function buildSteps(isMobile) {
       // below the note-list instead so it's visually near the listed notes,
       // shifted down an extra 30% of card height.
       mobileAnchor: '[data-tutorial="note-list"]',
-      mobileAnchorOffset: 0.3,
+      mobileAnchorOffset: 0.4,
     },
     {
       id: 'notes',
       title: 'Notes',
       body: 'Inside each workspace are notes — one per month by default. Click a note to open it.',
       target: '[data-tutorial="note-list"]',
+      // On mobile, ensure we're on the files tab (e.g. when navigating back from
+      // the editor steps which leave the entries tab active).
+      navigate: 'files-tab',
     },
     {
       id: 'meal-entry',
