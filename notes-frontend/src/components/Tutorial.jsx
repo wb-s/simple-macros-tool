@@ -59,6 +59,9 @@ function buildSteps(isMobile) {
         ? 'Double-tap Enter to save an entry and start a new one.'
         : 'Press Shift+Enter to save an entry and start a new one. On mobile, double-tap Enter.',
       target: '[data-tutorial="editor"]',
+      // On mobile, going Back from the chat step leaves the AI tab active.
+      // navigateBack switches back to the entries tab so the editor is visible.
+      navigateBack: 'workouts',
     },
     {
       id: 'chat',
@@ -396,7 +399,23 @@ export default function Tutorial({
   }
 
   function handleBack() {
-    if (stepIndex > 0) setStepIndex((i) => i - 1);
+    if (stepIndex === 0) return;
+    const prevIndex = stepIndex - 1;
+    const prevStep = steps[prevIndex];
+
+    if (prevStep.navigateBack) {
+      // Mirror handleNext pre-navigation: keep current card+spotlight visible
+      // while navigating, then atomically switch everything at once.
+      navigateTo(prevStep.navigateBack).then(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+        const newRect = buildRectForStep(prevStep);
+        setRect(newRect);
+        setRectForStep(prevIndex);
+        setStepIndex(prevIndex);
+      });
+    } else {
+      setStepIndex(prevIndex);
+    }
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
