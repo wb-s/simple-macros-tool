@@ -35,7 +35,7 @@ function buildSteps(isMobile) {
     {
       id: 'meal-entry',
       title: 'Sample Meal Entry',
-      body: 'We added a sample meal entry to your Meals note. The app parses calories and macros from plain text automatically.',
+      body: 'We added a sample meal entry to your Meals note. The app parses meal data from plain text automatically.',
       target: '[data-tutorial="editor"]',
       navigate: 'meals',
     },
@@ -49,7 +49,7 @@ function buildSteps(isMobile) {
     {
       id: 'editor-write',
       title: 'Write Freely',
-      body: 'Just type what you ate or what you did. The app figures out the structure in the background.',
+      body: 'Just type what you ate or what you did. The app figures out the structure.',
       target: '[data-tutorial="editor"]',
     },
     {
@@ -63,7 +63,7 @@ function buildSteps(isMobile) {
     {
       id: 'chat',
       title: 'Ask Your Data',
-      body: 'Use the agent to ask questions about your history — trends, totals, weekly summaries, anything.',
+      body: 'Use the agent to ask questions about your history — macros, trends, totals, weekly summaries, anything.',
       target: '[data-tutorial="chat-panel"]',
       placement: 'left',
       // On mobile the chat panel is on the ai tab — navigate there first.
