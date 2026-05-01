@@ -142,6 +142,30 @@ Prior chat turns are now loaded from `chat_messages` and passed to the Anthropic
 
 ---
 
+## Phase 10 — Feedback Form Hardening (2026-04-27)
+
+### 24. Honeypot field on `POST /feedback`
+**Files:** `app/api/feedback.py`, `notes-frontend/src/auth/FeedbackPage.jsx`
+
+A `website` field is accepted by the backend but never rendered in the form. Bots that auto-fill all fields will populate it; the endpoint silently returns `{"ok": true}` without calling Brevo. The frontend always sends `website: ""` explicitly so legitimate submissions are never accidentally flagged.
+
+### 25. Email field validated with `EmailStr`
+**File:** `app/api/feedback.py`
+
+The `email` field was previously typed as plain `str`, allowing arbitrary garbage to be stored and passed to Brevo as the `replyTo` address. Changed to `EmailStr | None` — Pydantic validates RFC-5322 format and rejects malformed addresses with a 422 before any email logic runs.
+
+### 26. Brevo HTTP errors now caught and logged explicitly
+**File:** `app/api/feedback.py`
+
+`resp.raise_for_status()` previously let `httpx.HTTPStatusError` and `httpx.RequestError` propagate to the global exception handler, which logs them as unhandled exceptions with no Brevo-specific context. Added explicit `except` blocks that log the Brevo response status code and body before re-raising, making delivery failures visible and actionable in Railway logs.
+
+### 27. Frontend character limits enforced client-side
+**File:** `notes-frontend/src/auth/FeedbackPage.jsx`
+
+Backend Pydantic `max_length` constraints (name: 200, email: 320, message: 5000) were not reflected in the form. Added matching `maxLength` attributes — browsers now block excess input before the request is sent. A live character counter (`N / 5000`) on the message textarea provides user feedback.
+
+---
+
 ## Phase 9 — Tutorial System & Auth Registration Flow (2026-04-27)
 
 ### 21. Explicit rate limit on `POST /onboarding/setup`

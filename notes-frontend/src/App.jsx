@@ -11,6 +11,7 @@ import ResetPasswordPage from './auth/ResetPasswordPage.jsx';
 import AgreementGate from './auth/AgreementGate.jsx';
 import TermsPage from './auth/TermsPage.jsx';
 import PrivacyPage from './auth/PrivacyPage.jsx';
+import FeedbackPage from './auth/FeedbackPage.jsx';
 import './App.css';
 
 const makeLine = (text = '') => ({
@@ -65,6 +66,9 @@ export default function App() {
   }
   if (window.location.pathname === '/privacy') {
     return <PrivacyPage />;
+  }
+  if (window.location.pathname === '/feedback') {
+    return <FeedbackPage />;
   }
 
   // ── Waiting for auth to initialize ───────────────────────────────────────

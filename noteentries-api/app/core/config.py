@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     APP_OPENAI_API_KEY: str = ""
     TOS_VERSION: str = "2026-04-27"
     PRIVACY_VERSION: str = "2026-04-27"
+    BREVO_API_KEY: str = ""
+    FEEDBACK_FROM_EMAIL: str = "noreply@undergroundstudios.io"
+    FEEDBACK_TO_EMAIL: str = "feedback@undergroundstudios.io"
 
     @model_validator(mode="after")
     def check_prod_requirements(self) -> "Settings":

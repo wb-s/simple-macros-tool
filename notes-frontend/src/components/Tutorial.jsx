@@ -35,7 +35,7 @@ function buildSteps(isMobile) {
     {
       id: 'meal-entry',
       title: 'Sample Meal Entry',
-      body: 'We added a sample meal entry to your Meals note. The app parses calories and macros from plain text automatically.',
+      body: 'We added a sample meal entry to your Meals note. The app parses meal data from plain text automatically.',
       target: '[data-tutorial="editor"]',
       navigate: 'meals',
     },
@@ -49,7 +49,7 @@ function buildSteps(isMobile) {
     {
       id: 'editor-write',
       title: 'Write Freely',
-      body: 'Just type what you ate or what you did. The app figures out the structure in the background.',
+      body: 'Just type what you ate or what you did. The app figures out the structure.',
       target: '[data-tutorial="editor"]',
     },
     {
@@ -59,11 +59,14 @@ function buildSteps(isMobile) {
         ? 'Double-tap Enter to save an entry and start a new one.'
         : 'Press Shift+Enter to save an entry and start a new one. On mobile, double-tap Enter.',
       target: '[data-tutorial="editor"]',
+      // On mobile, going Back from the chat step leaves the AI tab active.
+      // navigateBack switches back to the entries tab so the editor is visible.
+      navigateBack: 'workouts',
     },
     {
       id: 'chat',
       title: 'Ask Your Data',
-      body: 'Use the agent to ask questions about your history — trends, totals, weekly summaries, anything.',
+      body: 'Use the agent to ask questions about your history — macros, trends, totals, weekly summaries, anything.',
       target: '[data-tutorial="chat-panel"]',
       placement: 'left',
       // On mobile the chat panel is on the ai tab — navigate there first.
@@ -396,7 +399,23 @@ export default function Tutorial({
   }
 
   function handleBack() {
-    if (stepIndex > 0) setStepIndex((i) => i - 1);
+    if (stepIndex === 0) return;
+    const prevIndex = stepIndex - 1;
+    const prevStep = steps[prevIndex];
+
+    if (prevStep.navigateBack) {
+      // Mirror handleNext pre-navigation: keep current card+spotlight visible
+      // while navigating, then atomically switch everything at once.
+      navigateTo(prevStep.navigateBack).then(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+        const newRect = buildRectForStep(prevStep);
+        setRect(newRect);
+        setRectForStep(prevIndex);
+        setStepIndex(prevIndex);
+      });
+    } else {
+      setStepIndex(prevIndex);
+    }
   }
 
   // ── Render ────────────────────────────────────────────────────────────────

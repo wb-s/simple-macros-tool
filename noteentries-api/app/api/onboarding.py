@@ -106,7 +106,8 @@ async def onboarding_setup(
     meal_sample = (
         f"{date_str}\n"
         "Breakfast: 2 scrambled eggs, toast with butter, black coffee\n"
-        "Lunch: Peanut butter and jelly sandwich"
+        "Lunch\n"
+        "Peanut butter and jelly sandwich: 300 calories"
     )
     workout_sample = (
         f"{date_str}\n"
