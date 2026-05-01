@@ -102,7 +102,7 @@ async def update_share(
             )
         else:
             row = await conn.fetchrow(
-                f"UPDATE notes SET is_public = $1, share_token = gen_random_uuid(), updated_at = NOW() "
+                f"UPDATE notes SET is_public = $1, updated_at = NOW() "
                 f"WHERE id = $2 AND workspace_id = $3 AND user_id = $4 "
                 f"RETURNING {_NOTE_COLS}",
                 body.is_public,
