@@ -135,7 +135,7 @@ async def _get_notes(uid: uuid.UUID, workspace_id_str: str) -> dict:
         if not ws:
             return {"error": "Workspace not found"}
         rows = await conn.fetch(
-            "SELECT id, name FROM notes WHERE workspace_id = $1 AND user_id = $2 ORDER BY created_at ASC",
+            "SELECT id, name FROM notes WHERE workspace_id = $1 AND user_id = $2 ORDER BY created_at DESC",
             wid,
             uid,
         )

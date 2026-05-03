@@ -56,7 +56,7 @@ function buildSteps(isMobile) {
       id: 'editor-create',
       title: 'Creating Entries',
       body: isMobile
-        ? 'Double-tap Enter to save an entry and start a new one.'
+        ? 'Double-tap Enter to save an entry and start a new one (Shift+Enter on desktop).'
         : 'Press Shift+Enter to save an entry and start a new one. On mobile, double-tap Enter.',
       target: '[data-tutorial="editor"]',
       // On mobile, going Back from the chat step leaves the AI tab active.
@@ -89,6 +89,16 @@ function buildSteps(isMobile) {
       target: '[data-tutorial="mobile-tab-bar"]',
       navigate: 'files-tab',
     }] : []),
+    {
+      id: 'general-hint',
+      title: 'Special hint!',
+      body: 'This is also a general notes taking app. Try adding additional workspaces and notes and querying your data, and HAVE FUN!',
+      target: isMobile ? '[data-tutorial="workspace-list"]' : null,
+      navigate: 'hint-card',
+      navigateBack: isMobile ? undefined : 'chat-settings',
+      mobileAnchor: '[data-tutorial="note-list"]',
+      mobileAnchorOffset: 0.3,
+    },
   ];
 }
 
@@ -191,6 +201,17 @@ export default function Tutorial({
         document.querySelector('[data-tutorial="chat-settings-btn"]')?.click();
       }
       await waitForElement('[data-tutorial="chat-settings-dropdown"]');
+      return;
+    }
+
+    if (which === 'hint-card') {
+      // Close the settings dropdown if it was left open from the model-selector step.
+      if (document.querySelector('[data-tutorial="chat-settings-dropdown"]')) {
+        document.querySelector('[data-tutorial="chat-settings-btn"]')?.click();
+      }
+      // On mobile, switch to the files tab so the workspace list is visible.
+      document.querySelector('[data-tutorial="mobile-files-tab"]')?.click();
+      await waitForElement('[data-tutorial="workspace-list"]');
       return;
     }
 
