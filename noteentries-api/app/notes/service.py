@@ -33,7 +33,7 @@ async def list_notes(user_id: str, workspace_id: str) -> list[NoteOut]:
         await _verify_workspace(conn, wid, uid)
         rows = await conn.fetch(
             f"SELECT {_NOTE_COLS} FROM notes "
-            "WHERE workspace_id = $1 AND user_id = $2 ORDER BY created_at ASC",
+            "WHERE workspace_id = $1 AND user_id = $2 ORDER BY created_at DESC",
             wid,
             uid,
         )
