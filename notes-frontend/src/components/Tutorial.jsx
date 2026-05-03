@@ -92,12 +92,12 @@ function buildSteps(isMobile) {
     {
       id: 'general-hint',
       title: 'Special hint!',
-      body: 'This is also a general notes taking app. Try adding additional workspaces and notes and querying your data and have fun!',
+      body: 'This is also a general notes taking app. Try adding additional workspaces and notes and querying your data. Have fun!',
       target: isMobile ? '[data-tutorial="workspace-list"]' : null,
       navigate: 'hint-card',
       navigateBack: isMobile ? undefined : 'chat-settings',
-      mobileAnchor: '[data-tutorial="workspace-list"]',
-      mobileAnchorOffset: 0.5,
+      mobileAnchor: '[data-tutorial="note-list"]',
+      mobileAnchorOffset: 0,
     },
   ];
 }
