@@ -396,7 +396,7 @@ function AppShell({
       setWorkspaces((prev) =>
         prev.map((ws) =>
           ws.id === workspaceId
-            ? { ...ws, expanded: true, files: [...ws.files, file] }
+            ? { ...ws, expanded: true, files: [file, ...ws.files] }
             : ws
         )
       );
