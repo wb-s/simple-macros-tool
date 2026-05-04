@@ -4,6 +4,7 @@ import './index.css';
 import App from './App.jsx';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import PublicView from './public/PublicView.jsx';
+import "./utils/analytics.js";
 
 const shareMatch = window.location.pathname.match(/^\/share\/([^/]+)$/);
 
