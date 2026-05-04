@@ -1,5 +1,5 @@
 // Drop this into any frontend. Set all three constants per app.
-const ANALYTICS_URL = "https://analytics-service-production-baa8.up.railway.app";
+const ANALYTICS_URL = "analytics-service-production-baa8.up.railway.app";
 const APP_NAME = "macros-app"; // must match ALLOWED_APPS on the server
 const ANALYTICS_TOKEN = import.meta.env.VITE_ANALYTICS_TOKEN; // must match TRACK_SECRET on the server
 
