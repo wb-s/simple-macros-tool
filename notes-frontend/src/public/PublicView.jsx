@@ -61,7 +61,7 @@ export default function PublicView({ shareToken }) {
               >
                 {isCollapsed ? '▶' : '▼'}
               </button>
-              <div className="pv-text-wrapper">
+              <div className={`pv-text-wrapper${isCollapsed ? ' pv-text-wrapper--collapsed' : ''}`}>
                 <div className={`pv-text${isCollapsed ? ' pv-text--collapsed' : ''}`}>
                   {entry.raw_text}
                 </div>

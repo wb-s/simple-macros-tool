@@ -67,7 +67,7 @@ const Line = forwardRef(function Line(
       {/* Wrapper handles flex sizing; contenteditable uses width:100% inside it.
           This separates the flex constraint from the browser's editing context,
           which is the reliable fix for contenteditable ignoring min-width:0. */}
-      <div className="line-text-wrapper">
+      <div className={`line-text-wrapper${line.collapsed ? ' line-text-wrapper--collapsed' : ''}`}>
         <div
           ref={setRef}
           className={`line-text${line.collapsed ? ' line-text--collapsed' : ''}${isInvalid ? ' line-text--invalid' : ''}`}
