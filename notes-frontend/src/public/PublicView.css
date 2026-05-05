@@ -93,6 +93,15 @@ body:has(.pv-shell) {
   overflow: hidden;
 }
 
+.pv-text-wrapper--collapsed {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pv-text-wrapper--collapsed::-webkit-scrollbar {
+  display: none;
+}
+
 .pv-text {
   display: block;
   width: 100%;
@@ -107,8 +116,7 @@ body:has(.pv-shell) {
 
 .pv-text--collapsed {
   white-space: nowrap !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: max-content;
 }
 
 /* ── Empty ───────────────────────────────────────────────────────────────── */

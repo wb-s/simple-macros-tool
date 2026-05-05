@@ -159,6 +159,15 @@
   overflow: hidden; /* hard stop — no horizontal bleed */
 }
 
+.line-text-wrapper--collapsed {
+  overflow-x: auto;
+  scrollbar-width: none; /* Firefox */
+}
+
+.line-text-wrapper--collapsed::-webkit-scrollbar {
+  display: none; /* Chrome / Safari / mobile */
+}
+
 /* ── Contenteditable text ────────────────────────────────────────────────── */
 .line-text {
   /* width: 100% inside the wrapper guarantees wrapping —
@@ -183,8 +192,7 @@
 /* ── Collapsed state ─────────────────────────────────────────────────────── */
 .line-text--collapsed {
   white-space: nowrap !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: max-content;
   cursor: default;
 }
 
