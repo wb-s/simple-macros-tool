@@ -199,9 +199,15 @@ async def sync_entries(
 
             updated_note = await conn.fetchrow(
                 "UPDATE notes SET client_rev = client_rev + 1, updated_at = NOW() "
-                "WHERE id = $1 RETURNING client_rev",
+                "WHERE id = $1 AND client_rev = $2 RETURNING client_rev",
                 nid,
+                body.client_rev,
             )
+            if updated_note is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Conflict: note was modified by another session",
+                )
 
             raw_rows = await conn.fetch(
                 "SELECT id, note_id, workspace_id, user_id, raw_text, position, collapsed, "

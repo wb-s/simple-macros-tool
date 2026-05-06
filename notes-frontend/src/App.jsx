@@ -33,6 +33,8 @@ export default function App() {
   const [validationSpec, setValidationSpec] = useState(null);
   const [loading, setLoading] = useState(true);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [syncMessage, setSyncMessage] = useState(null);
+  const syncMsgTimerRef = useRef(null);
 
   const [isMobile, setIsMobile] = useState(
     () => window.matchMedia('(max-width: 768px)').matches
@@ -50,6 +52,10 @@ export default function App() {
   workspacesRef.current = workspaces;
   const noteDataRef = useRef(noteData);
   noteDataRef.current = noteData;
+  const activeFileIdRef = useRef(activeFileId);
+  activeFileIdRef.current = activeFileId;
+  const activeWorkspaceIdRef = useRef(activeWorkspaceId);
+  activeWorkspaceIdRef.current = activeWorkspaceId;
   const saveTimerRef = useRef(null);
 
   // ── Auth token sync ───────────────────────────────────────────────────────
@@ -494,6 +500,29 @@ function AppShell({
     );
   }, []);
 
+  // ── Cross-session sync helpers ────────────────────────────────────────────
+  const showSyncMessage = useCallback((msg) => {
+    setSyncMessage(msg);
+    clearTimeout(syncMsgTimerRef.current);
+    syncMsgTimerRef.current = setTimeout(() => setSyncMessage(null), 4000);
+  }, []);
+
+  const refreshFromServer = useCallback(async (fileId) => {
+    const ws = workspacesRef.current.find((w) => w.files?.some((f) => f.id === fileId));
+    if (!ws) return;
+    const [entries, notes] = await Promise.all([
+      api.getEntries(ws.id, fileId),
+      api.getNotes(ws.id),
+    ]);
+    const lines =
+      entries.length > 0
+        ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
+        : [makeLine()];
+    const note = notes.find((n) => n.id === fileId);
+    const clientRev = note?.client_rev ?? noteDataRef.current[fileId]?.clientRev ?? 1;
+    setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev } }));
+  }, []);
+
   // ── Autosave (debounced 800 ms) ──────────────────────────────────────────
   const saveFile = useCallback((fileId, lines) => {
     setNoteData((prev) => ({
@@ -520,10 +549,43 @@ function AppShell({
           [fileId]: { ...prev[fileId], clientRev: result.client_rev },
         }));
       } catch (err) {
-        console.error('Sync failed:', err);
+        if (err.status === 409) {
+          try {
+            await refreshFromServer(fileId);
+            showSyncMessage('Session refreshed — another device made changes');
+          } catch (refreshErr) {
+            console.error('Refresh after conflict failed:', refreshErr);
+          }
+        } else {
+          console.error('Sync failed:', err);
+        }
       }
     }, 800);
-  }, []);
+  }, [refreshFromServer, showSyncMessage]);
+
+  // ── Re-fetch on tab focus to prevent stale session overwrites ────────────
+  useEffect(() => {
+    async function handleVisibility() {
+      if (document.visibilityState !== 'visible') return;
+      const fileId = activeFileIdRef.current;
+      const wsId = activeWorkspaceIdRef.current;
+      if (!fileId || !wsId) return;
+      const localRev = noteDataRef.current[fileId]?.clientRev;
+      if (localRev === undefined) return;
+      try {
+        const notes = await api.getNotes(wsId);
+        const note = notes.find((n) => n.id === fileId);
+        if (!note || note.client_rev <= localRev) return;
+        clearTimeout(saveTimerRef.current);
+        await refreshFromServer(fileId);
+        showSyncMessage('Session refreshed — another device made changes');
+      } catch (err) {
+        console.error('Focus refresh failed:', err);
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [refreshFromServer, showSyncMessage]);
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (loading) {
@@ -567,6 +629,7 @@ function AppShell({
             isMobile={isMobile}
           />
         )}
+        {syncMessage && <div className="sync-toast">{syncMessage}</div>}
       </>
     );
   }
@@ -617,6 +680,7 @@ function AppShell({
           isMobile={isMobile}
         />
       )}
+      {syncMessage && <div className="sync-toast">{syncMessage}</div>}
     </>
   );
 }
