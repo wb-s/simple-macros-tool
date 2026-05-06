@@ -33,8 +33,6 @@ export default function App() {
   const [validationSpec, setValidationSpec] = useState(null);
   const [loading, setLoading] = useState(true);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
-  const [syncMessage, setSyncMessage] = useState(null);
-  const syncMsgTimerRef = useRef(null);
 
   const [isMobile, setIsMobile] = useState(
     () => window.matchMedia('(max-width: 768px)').matches
@@ -52,10 +50,6 @@ export default function App() {
   workspacesRef.current = workspaces;
   const noteDataRef = useRef(noteData);
   noteDataRef.current = noteData;
-  const activeFileIdRef = useRef(activeFileId);
-  activeFileIdRef.current = activeFileId;
-  const activeWorkspaceIdRef = useRef(activeWorkspaceId);
-  activeWorkspaceIdRef.current = activeWorkspaceId;
   const saveTimerRef = useRef(null);
 
   // ── Auth token sync ───────────────────────────────────────────────────────
@@ -185,6 +179,14 @@ function AppShell({
   const [onboardingData, setOnboardingData] = useState(null);
   const tutorialPendingRef = useRef(false); // true when onboarding loaded but agreement not yet confirmed
 
+  // Cross-session sync
+  const [syncMessage, setSyncMessage] = useState(null);
+  const syncMsgTimerRef = useRef(null);
+  const activeFileIdRef = useRef(activeFileId);
+  activeFileIdRef.current = activeFileId;
+  const activeWorkspaceIdRef = useRef(activeWorkspaceId);
+  activeWorkspaceIdRef.current = activeWorkspaceId;
+
   // User-scoped localStorage key so different accounts on the same browser
   // don't interfere, and so other tabs learn when the tutorial is completed.
   const tutorialDoneKey = `macros_tutorial_done_${user.id}`;
@@ -225,6 +227,7 @@ function AppShell({
             name: n.name,
             isPublic: n.is_public,
             shareToken: n.share_token,
+            clientRev: n.client_rev,
           })),
         }));
         setWorkspaces(builtWorkspaces);
@@ -243,7 +246,11 @@ function AppShell({
               entries.length > 0
                 ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
                 : [makeLine()];
-            setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
+            const wsIdx = wsList.findIndex((w) => w.id === workspaceId);
+            const clientRev = wsIdx >= 0
+              ? (notesLists[wsIdx].find((n) => n.id === fileId)?.client_rev ?? 1)
+              : 1;
+            setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev } }));
           }
         }
 
@@ -477,7 +484,10 @@ function AppShell({
           entries.length > 0
             ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
             : [makeLine()];
-        setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
+        const fileObj = workspacesRef.current
+          .find((w) => w.files?.some((f) => f.id === fileId))
+          ?.files?.find((f) => f.id === fileId);
+        setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: fileObj?.clientRev ?? 1 } }));
       } catch (err) {
         console.error('Failed to load entries:', err);
         setNoteData((prev) => ({
