@@ -21,7 +21,9 @@ async function req(method, path, body) {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`${method} ${path} → ${res.status}: ${text}`);
+    const err = new Error(`${method} ${path} → ${res.status}: ${text}`);
+    err.status = res.status;
+    throw err;
   }
   if (res.status === 204) return null;
   return res.json();

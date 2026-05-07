@@ -179,6 +179,14 @@ function AppShell({
   const [onboardingData, setOnboardingData] = useState(null);
   const tutorialPendingRef = useRef(false); // true when onboarding loaded but agreement not yet confirmed
 
+  // Cross-session sync
+  const [syncMessage, setSyncMessage] = useState(null);
+  const syncMsgTimerRef = useRef(null);
+  const activeFileIdRef = useRef(activeFileId);
+  activeFileIdRef.current = activeFileId;
+  const activeWorkspaceIdRef = useRef(activeWorkspaceId);
+  activeWorkspaceIdRef.current = activeWorkspaceId;
+
   // User-scoped localStorage key so different accounts on the same browser
   // don't interfere, and so other tabs learn when the tutorial is completed.
   const tutorialDoneKey = `macros_tutorial_done_${user.id}`;
@@ -219,6 +227,7 @@ function AppShell({
             name: n.name,
             isPublic: n.is_public,
             shareToken: n.share_token,
+            clientRev: n.client_rev,
           })),
         }));
         setWorkspaces(builtWorkspaces);
@@ -237,7 +246,11 @@ function AppShell({
               entries.length > 0
                 ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
                 : [makeLine()];
-            setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
+            const wsIdx = wsList.findIndex((w) => w.id === workspaceId);
+            const clientRev = wsIdx >= 0
+              ? (notesLists[wsIdx].find((n) => n.id === fileId)?.client_rev ?? 1)
+              : 1;
+            setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev } }));
           }
         }
 
@@ -471,7 +484,10 @@ function AppShell({
           entries.length > 0
             ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
             : [makeLine()];
-        setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: 1 } }));
+        const fileObj = workspacesRef.current
+          .find((w) => w.files?.some((f) => f.id === fileId))
+          ?.files?.find((f) => f.id === fileId);
+        setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev: fileObj?.clientRev ?? 1 } }));
       } catch (err) {
         console.error('Failed to load entries:', err);
         setNoteData((prev) => ({
@@ -492,6 +508,29 @@ function AppShell({
         ),
       }))
     );
+  }, []);
+
+  // ── Cross-session sync helpers ────────────────────────────────────────────
+  const showSyncMessage = useCallback((msg) => {
+    setSyncMessage(msg);
+    clearTimeout(syncMsgTimerRef.current);
+    syncMsgTimerRef.current = setTimeout(() => setSyncMessage(null), 4000);
+  }, []);
+
+  const refreshFromServer = useCallback(async (fileId) => {
+    const ws = workspacesRef.current.find((w) => w.files?.some((f) => f.id === fileId));
+    if (!ws) return;
+    const [entries, notes] = await Promise.all([
+      api.getEntries(ws.id, fileId),
+      api.getNotes(ws.id),
+    ]);
+    const lines =
+      entries.length > 0
+        ? entries.map((e) => ({ id: e.id, text: e.raw_text, collapsed: e.collapsed }))
+        : [makeLine()];
+    const note = notes.find((n) => n.id === fileId);
+    const clientRev = note?.client_rev ?? noteDataRef.current[fileId]?.clientRev ?? 1;
+    setNoteData((prev) => ({ ...prev, [fileId]: { lines, clientRev } }));
   }, []);
 
   // ── Autosave (debounced 800 ms) ──────────────────────────────────────────
@@ -520,10 +559,43 @@ function AppShell({
           [fileId]: { ...prev[fileId], clientRev: result.client_rev },
         }));
       } catch (err) {
-        console.error('Sync failed:', err);
+        if (err.status === 409) {
+          try {
+            await refreshFromServer(fileId);
+            showSyncMessage('Session refreshed — another device made changes');
+          } catch (refreshErr) {
+            console.error('Refresh after conflict failed:', refreshErr);
+          }
+        } else {
+          console.error('Sync failed:', err);
+        }
       }
     }, 800);
-  }, []);
+  }, [refreshFromServer, showSyncMessage]);
+
+  // ── Re-fetch on tab focus to prevent stale session overwrites ────────────
+  useEffect(() => {
+    async function handleVisibility() {
+      if (document.visibilityState !== 'visible') return;
+      const fileId = activeFileIdRef.current;
+      const wsId = activeWorkspaceIdRef.current;
+      if (!fileId || !wsId) return;
+      const localRev = noteDataRef.current[fileId]?.clientRev;
+      if (localRev === undefined) return;
+      try {
+        const notes = await api.getNotes(wsId);
+        const note = notes.find((n) => n.id === fileId);
+        if (!note || note.client_rev <= localRev) return;
+        clearTimeout(saveTimerRef.current);
+        await refreshFromServer(fileId);
+        showSyncMessage('Session refreshed — another device made changes');
+      } catch (err) {
+        console.error('Focus refresh failed:', err);
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [refreshFromServer, showSyncMessage]);
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (loading) {
@@ -567,6 +639,7 @@ function AppShell({
             isMobile={isMobile}
           />
         )}
+        {syncMessage && <div className="sync-toast">{syncMessage}</div>}
       </>
     );
   }
@@ -617,6 +690,7 @@ function AppShell({
           isMobile={isMobile}
         />
       )}
+      {syncMessage && <div className="sync-toast">{syncMessage}</div>}
     </>
   );
 }
